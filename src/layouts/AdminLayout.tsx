@@ -16,6 +16,7 @@ import {
   Bell,
   Settings,
   Activity,
+  ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -111,6 +112,12 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
       title: "Activity logs",
       href: "/admin/activity-logs",
       icon: Activity,
+      badge: null,
+    },
+    {
+      title: "Roles & permissions",
+      href: "/admin/roles",
+      icon: ShieldCheck,
       badge: null,
     },
     {
