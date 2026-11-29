@@ -11,6 +11,7 @@ import Users from "@/pages/admin/Users";
 import Admin from "@/pages/Admin";
 import AdminLogin from "@/pages/admin/AdminLogin";
 import Settings from "@/pages/admin/Settings";
+import ActivityLogs from "@/pages/admin/ActivityLogs";
 
 export const AdminRoutes = (
   <>
@@ -32,6 +33,7 @@ export const AdminRoutes = (
       <Route path="amendments/:id" element={<AmendmentDetail />} />
       <Route path="test" element={<Admin />} />
       <Route path="settings" element={<Settings />} />
+      <Route path="activity-logs" element={<ActivityLogs />} />
     </Route>
   </>
 );

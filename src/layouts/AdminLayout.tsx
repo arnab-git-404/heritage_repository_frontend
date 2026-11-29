@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Bell,
   Settings,
+  Activity,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -104,6 +105,12 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
       title: "Users",
       href: "/admin/users",
       icon: Users,
+      badge: null,
+    },
+    {
+      title: "Activity logs",
+      href: "/admin/activity-logs",
+      icon: Activity,
       badge: null,
     },
     {
@@ -220,7 +227,7 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 min-h-screen">
+        <main className="flex-1 min-w-0 min-h-screen">
           {/* Desktop Header */}
           {/* <header className="hidden lg:block border-b bg-card sticky top-0 z-40 shadow-sm">
             <div className="px-6 py-4 flex items-center justify-between">
