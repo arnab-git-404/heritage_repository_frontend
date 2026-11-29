@@ -1,5 +1,36 @@
 # Heritage Repository
 
+## Website and ERP separation
+
+This folder is now the **React + Vite ERP**. The independent **Next.js public website** is in `../heritage_repository_website`. The shared Express API remains in `../heritage_repository_backend`.
+
+| Application | Folder | Development URL |
+| --- | --- | --- |
+| Public website | `heritage_repository_website` | http://localhost:3000 |
+| Contributor and admin ERP | `heritage_repository_frontend` | http://localhost:5173 |
+| Shared API | `heritage_repository_backend` | http://localhost:5000 |
+
+Each application owns its dependencies, development commands, and build. Run commands from that application's folder. Copy this folder's `.env.example` to `.env` for ERP configuration; see the website README for its setup.
+
+From this folder:
+
+```powershell
+npm install
+npm run dev          # Start the ERP at http://localhost:5173
+npm run build        # Build the ERP into dist/
+npm run preview      # Preview the ERP production build
+npm run type-check   # Check ERP TypeScript
+npm run lint         # Lint ERP code
+```
+
+ERP routes include `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/user/dashboard/*`, and `/admin/*`. The root opens the contributor dashboard and sends unauthenticated visitors to ERP login. Public pages `/explore`, `/about-us`, and `/contact` redirect to the website, preserving search parameters.
+
+Set `VITE_API_URL` to the API origin and `VITE_WEBSITE_URL` to the website origin. The backend accepts `ERP_URL` and `WEBSITE_URL`; email links use `ERP_URL`. Authentication stays on the ERP origin, so no login tokens are passed between applications. Production deployments use separate projects: Vite for this folder and Next.js for the website. See `../heritage_repository_website/README.md` for website setup.
+
+Start the API separately with `npm run dev` inside `heritage_repository_backend`. Start and build the website with `npm run dev` and `npm run build` inside `heritage_repository_website`. ERP commands do not start or build either of those applications.
+
+The original platform overview below describes the combined product; public pages now run in the website package.
+
 A consent-based, tiered digital archive platform for preserving and sharing cultural heritage ethically and authentically.
 
 ## 🌟 Overview
@@ -61,7 +92,7 @@ cp .env.example .env
 npm run dev
 ```
 
-The application will be available at `http://localhost:8080`
+The application will be available at `http://localhost:5173`
 
 ### Backend Setup
 

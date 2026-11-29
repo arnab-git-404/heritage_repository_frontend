@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler"
+import { websiteUrl } from "@/lib/links";
 
 
 interface AdminLayoutProps {
@@ -163,6 +164,9 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
       <Separator />
 
       <div className="p-4 space-y-2">
+        <Button variant="outline" className="w-full justify-start" asChild>
+          <a href={websiteUrl()}>Visit website</a>
+        </Button>
         <Button
           variant="outline"
           className="w-full justify-start"

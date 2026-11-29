@@ -1,14 +1,17 @@
 import { FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import Footer from "@/components/Footer";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
 import { Eye, EyeOff } from "lucide-react";
 
 const SignUp = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirect = searchParams.get("redirect");
+  const authSearch = redirect ? `?${new URLSearchParams({ redirect })}` : "";
   const { login } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,7 +43,7 @@ const SignUp = () => {
     }
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/register`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -56,7 +59,7 @@ const SignUp = () => {
       if (data.token) {
         await login(data.token);
       } else {
-        navigate('/login', { 
+        navigate(`/login${authSearch}`, {
           state: { 
             message: 'Registration successful! Please log in.',
             email: email
@@ -169,7 +172,7 @@ const SignUp = () => {
             <div className="text-center pt-2">
               <button
                 type="button"
-                onClick={() => navigate('/login')}
+                  onClick={() => navigate(`/login${authSearch}`)}
                 className="text-sm text-primary hover:underline"
               >
                 Already have an account? Log in

@@ -1,13 +1,13 @@
 
 
 import { useEffect, useMemo, useState } from "react";
+import Footer from "@/components/Footer";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Eye, EyeOff, CheckCircle2 } from "lucide-react";
-import Footer from "@/components/Footer";
 
 function useQueryToken() {
   return useMemo(() => {
@@ -63,7 +63,7 @@ const ResetPassword = () => {
 
     setLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/reset-password`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
