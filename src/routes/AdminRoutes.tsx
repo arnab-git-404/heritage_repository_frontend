@@ -7,8 +7,8 @@ import AdminDashboard from "@/pages/admin/AdminDashboard";
 import RequireAdmin from "@/components/RequireAdmin";
 import { Route } from "react-router-dom";
 import AdminLayout from "@/layouts/AdminLayout";
+import AuthLayout from "@/layouts/AuthLayout";
 import Users from "@/pages/admin/Users";
-import Admin from "@/pages/Admin";
 import AdminLogin from "@/pages/admin/AdminLogin";
 import Settings from "@/pages/admin/Settings";
 import ActivityLogs from "@/pages/admin/ActivityLogs";
@@ -16,7 +16,9 @@ import RolesPermissions from "@/pages/admin/RolesPermissions";
 
 export const AdminRoutes = (
   <>
-    <Route path="/admin/login" element={<AdminLogin />} />
+    <Route element={<AuthLayout />}>
+      <Route path="/admin/login" element={<AdminLogin />} />
+    </Route>
     <Route
       path="/admin"
       element={
@@ -32,7 +34,6 @@ export const AdminRoutes = (
       <Route path="rejected" element={<RejectedContent />} />
       <Route path="amendments" element={<AmendmentRequests />} />
       <Route path="amendments/:id" element={<AmendmentDetail />} />
-      <Route path="test" element={<Admin />} />
       <Route path="settings" element={<Settings />} />
       <Route path="activity-logs" element={<ActivityLogs />} />
       <Route path="roles" element={<RolesPermissions />} />

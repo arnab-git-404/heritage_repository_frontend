@@ -1,58 +1,63 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { AuthHeading, FormNotice } from "@/components/AuthForm";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setSuccess(null);
+    setSuccess("");
+    setError("");
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/forgot-password`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ""}/api/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim() }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.errors?.[0]?.msg || "Request failed");
-      setSuccess("If that email exists, a reset link has been sent.");
-    } catch (err: any) {
-      alert(err.message || "Something went wrong");
+      setSuccess("If an account exists for that email, a reset link is on its way. It expires in one hour.");
+    } catch (caught) {
+      const err = caught as Error;
+      setError(err.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto py-12 px-4">
-      <h1 className="text-2xl font-semibold mb-6">Forgot Password</h1>
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm mb-1">Email</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className="w-full border rounded px-3 py-2"
-            placeholder="you@example.com"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-black text-white py-2 rounded disabled:opacity-50"
-        >
-          {loading ? "Sending..." : "Send Reset Link"}
-        </button>
+    <>
+      <AuthHeading eyebrow="Account recovery" title={<>Reset your <em className="font-normal text-primary">password</em>.</>}>
+        Enter the email you signed up with and we'll send you a link to choose a new password.
+      </AuthHeading>
+      <form onSubmit={onSubmit} className="space-y-6">
+        {error && <FormNotice tone="error">{error}</FormNotice>}
+        {success && <FormNotice tone="success">{success}</FormNotice>}
+        <fieldset disabled={loading} className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
+          </div>
+          <Button type="submit" className="w-full" size="lg">
+            {loading ? "Sending…" : "Send reset link"}
+          </Button>
+        </fieldset>
       </form>
-
-      {success && (
-        <div className="mt-6 p-3 border rounded bg-gray-50 text-sm">{success}</div>
-      )}
-    </div>
+      <p className="mt-8 border-t pt-6 text-sm text-muted-foreground">
+        Remembered it?{" "}
+        <Link to="/login" className="link font-medium text-foreground">
+          Back to sign in
+        </Link>
+      </p>
+    </>
   );
 };
 

@@ -286,7 +286,7 @@ const Profile = () => {
   }
 
   return (
-    <div className="min-h-screen py-8 bg-gradient-to-b from-background to-muted/20">
+    <div className="py-10 md:py-14">
       <div className="container mx-auto px-4 ">
         {/* Header */}
         <div className="mb-6">
@@ -299,7 +299,8 @@ const Profile = () => {
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold">My Profile</h1>
+          <p className="eyebrow mb-2">Contributor workspace</p>
+          <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Your profile</h1>
           <p className="text-muted-foreground">Manage your account information and preferences</p>
         </div>
 
@@ -391,7 +392,7 @@ const Profile = () => {
                 <div className="grid md:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <Label htmlFor="name">
-                      Full Name <span className="text-red-500">*</span>
+                      Full Name <span className="text-destructive">*</span>
                     </Label>
                     {isEditing ? (
                       <Input

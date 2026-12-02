@@ -1,3 +1,4 @@
+import { getAdminToken } from "@/lib/adminAuth";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -96,7 +97,7 @@ const Users = () => {
   const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("adminToken") || localStorage.getItem("auth_token");
+    const token = getAdminToken();
     return {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
@@ -247,7 +248,7 @@ const Users = () => {
   const renderGridView = () => (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {users.map((user) => (
-        <Card key={user._id} className="hover:shadow-lg transition-shadow">
+        <Card key={user._id} className="">
           <CardHeader>
             <div className="flex items-center gap-3">
               {user.avatar ? (
@@ -287,7 +288,7 @@ const Users = () => {
                       setSelectedUser(user);
                       setDeleteDialogOpen(true);
                     }}
-                    className="text-red-600"
+                    className="text-destructive"
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
                     Delete
@@ -321,7 +322,7 @@ const Users = () => {
   );
 
   const renderTableView = () => (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="border rounded-sm overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
@@ -387,7 +388,7 @@ const Users = () => {
                         setSelectedUser(user);
                         setDeleteDialogOpen(true);
                       }}
-                      className="text-red-600"
+                      className="text-destructive"
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete
@@ -405,9 +406,10 @@ const Users = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="mb-2 flex flex-col gap-5 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="text-3xl font-heading font-bold">Users</h2>
+          <p className="eyebrow mb-2">People</p>
+            <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Users</h1>
           <p className="text-muted-foreground mt-1">
             Manage platform users and their roles
           </p>
@@ -432,7 +434,7 @@ const Users = () => {
             <UsersIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{users.length}</div>
+            <div className="font-display text-4xl font-medium tabular-nums">{users.length}</div>
           </CardContent>
         </Card>
         <Card>
@@ -441,7 +443,7 @@ const Users = () => {
             <Badge variant="outline">Role</Badge>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {users.filter((u) => u.role === "Custodian").length}
             </div>
           </CardContent>
@@ -452,7 +454,7 @@ const Users = () => {
             <Badge variant="outline">Role</Badge>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {users.filter((u) => u.role === "Researcher").length}
             </div>
           </CardContent>
@@ -463,7 +465,7 @@ const Users = () => {
             <Badge variant="outline">Role</Badge>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {users.filter((u) => u.role === "Contributor").length}
             </div>
           </CardContent>

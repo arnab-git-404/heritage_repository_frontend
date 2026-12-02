@@ -94,13 +94,13 @@ const VersionHistory = () => {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "approved":
-        return <CheckCircle2 className="h-5 w-5 text-green-600" />;
+        return <CheckCircle2 className="h-5 w-5 text-tier-public" />;
       case "pending":
-        return <Clock className="h-5 w-5 text-yellow-600" />;
+        return <Clock className="h-5 w-5 text-tier-restricted" />;
       case "rejected":
-        return <XCircle className="h-5 w-5 text-red-600" />;
+        return <XCircle className="h-5 w-5 text-destructive" />;
       default:
-        return <FileText className="h-5 w-5 text-gray-600" />;
+        return <FileText className="h-5 w-5 text-muted-foreground" />;
     }
   };
 
@@ -129,11 +129,11 @@ const VersionHistory = () => {
   }
 
   return (
-    <div className="min-h-screen py-8">
+    <div className="py-10 md:py-14">
       <div className="px-4 mx-auto max-w-4xl space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <Button variant="ghost" onClick={() => navigate(`/profile/submissions/${id}`)}>
+          <Button variant="ghost" onClick={() => navigate(`/user/dashboard/profile/submissions/${id}`)}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Submission
           </Button>
@@ -248,9 +248,9 @@ const VersionHistory = () => {
 
                         {/* Pending Alert */}
                         {version.status === "pending" && (
-                          <Alert className="border-yellow-500 bg-yellow-50">
-                            <Clock className="h-4 w-4 text-yellow-600" />
-                            <AlertDescription className="text-yellow-800">
+                          <Alert className="border-tier-restricted bg-tier-restricted/5">
+                            <Clock className="h-4 w-4 text-tier-restricted" />
+                            <AlertDescription className="text-tier-restricted">
                               This amendment is currently under admin review.
                             </AlertDescription>
                           </Alert>
@@ -258,9 +258,9 @@ const VersionHistory = () => {
 
                         {/* Approved Alert */}
                         {version.status === "approved" && !version.isOriginal && (
-                          <Alert className="border-green-500 bg-green-50">
-                            <CheckCircle2 className="h-4 w-4 text-green-600" />
-                            <AlertDescription className="text-green-800">
+                          <Alert className="border-tier-public bg-tier-public/5">
+                            <CheckCircle2 className="h-4 w-4 text-tier-public" />
+                            <AlertDescription className="text-tier-public">
                               This amendment was approved and is now the current version.
                             </AlertDescription>
                           </Alert>

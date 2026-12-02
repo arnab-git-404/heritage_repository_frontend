@@ -1,3 +1,4 @@
+import { getAdminToken } from "@/lib/adminAuth";
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -82,7 +83,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
   const fetchAmendments = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('auth_token') || localStorage.getItem('adminToken') ;
+      const token = getAdminToken();
       const res = await fetch(
         `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/amendments?status=${statusFilter}&page=${currentPage}&limit=20`,
         {
@@ -107,7 +108,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
 
   const viewAmendmentDetails = async (amendmentId: string) => {
     try {
-      const token = localStorage.getItem('auth_token') || localStorage.getItem('adminToken');
+      const token = getAdminToken();
       const res = await fetch(
         `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/amendments/${amendmentId}`,
         {
@@ -143,7 +144,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
 
     try {
       setSubmitting(true);
-      const token = localStorage.getItem('auth_token') || localStorage.getItem('adminToken') ;
+      const token = getAdminToken();
       const res = await fetch(
         `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/amendments/${selectedAmendment._id}/review`,
         {
@@ -223,7 +224,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
               href={before}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-600 hover:underline ml-2"
+              className="text-primary hover:underline ml-2"
             >
               View old file
             </a>
@@ -234,7 +235,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
               href={after}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-600 hover:underline ml-2"
+              className="text-primary hover:underline ml-2"
             >
               View new file
             </a>
@@ -263,13 +264,13 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
         <div className="space-y-2">
           <div className="text-sm">
             <strong>Before:</strong>
-            <pre className="bg-gray-100 p-2 rounded mt-1 text-xs overflow-auto">
+            <pre className="bg-muted p-2 rounded mt-1 text-xs overflow-auto">
               {JSON.stringify(before, null, 2)}
             </pre>
           </div>
           <div className="text-sm">
             <strong>After:</strong>
-            <pre className="bg-gray-100 p-2 rounded mt-1 text-xs overflow-auto">
+            <pre className="bg-muted p-2 rounded mt-1 text-xs overflow-auto">
               {JSON.stringify(after, null, 2)}
             </pre>
           </div>
@@ -281,10 +282,10 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
     return (
       <div className="space-y-2">
         <div className="text-sm">
-          <strong>Before:</strong> <span className="text-red-600 line-through">{before}</span>
+          <strong>Before:</strong> <span className="text-destructive line-through">{before}</span>
         </div>
         <div className="text-sm">
-          <strong>After:</strong> <span className="text-green-600 font-semibold">{after}</span>
+          <strong>After:</strong> <span className="text-tier-public font-semibold">{after}</span>
         </div>
       </div>
     );
@@ -304,7 +305,7 @@ const renderFieldValue = (value: any, type: string) => {
         href={value}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-blue-600 hover:underline flex items-center gap-1"
+        className="text-primary hover:underline flex items-center gap-1"
       >
         <Eye className="h-3 w-3" />
         View File
@@ -329,7 +330,7 @@ const renderFieldValue = (value: any, type: string) => {
   // Objects
   if (type === 'object') {
     return (
-      <pre className="text-xs overflow-auto max-h-40 p-2 bg-white rounded">
+      <pre className="text-xs overflow-auto max-h-40 p-2 bg-card rounded">
         {JSON.stringify(value, null, 2)}
       </pre>
     );
@@ -358,12 +359,10 @@ const renderFieldValue = (value: any, type: string) => {
           Back to Dashboard
         </Button>
 
-        <div className="flex items-center justify-between">
+        <div className="mb-2 flex flex-col gap-5 border-b pb-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <FileEdit className="h-8 w-8 text-primary" />
-              Amendment Requests
-            </h1>
+            <p className="eyebrow mb-2">Review · Amendments</p>
+            <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Amendment Requests</h1>
             <p className="text-muted-foreground mt-1">
               Review and manage content update requests from users
             </p>
@@ -576,7 +575,7 @@ const renderFieldValue = (value: any, type: string) => {
     {viewingAmendment && viewComparison && (
       <div className="space-y-6">
         {/* Version Badge */}
-        <div className="flex items-center justify-between bg-muted p-4 rounded-lg">
+        <div className="flex items-center justify-between bg-muted p-4 rounded-sm">
           <div className="flex items-center gap-4">
             <Badge variant="outline" className="text-lg px-4 py-2">
               <History className="h-4 w-4 mr-2" />
@@ -619,11 +618,11 @@ const renderFieldValue = (value: any, type: string) => {
         </Card>
 
         {/* Changes Summary */}
-        <Alert className="bg-blue-50 border-blue-200">
-          <AlertCircle className="h-4 w-4 text-blue-600" />
+        <Alert className="bg-muted border-foreground/20">
+          <AlertCircle className="h-4 w-4 text-primary" />
           <AlertDescription>
-            <strong className="text-blue-900">User's Summary:</strong>
-            <p className="mt-1 text-blue-800">{viewComparison.summary}</p>
+            <strong className="text-foreground">User's Summary:</strong>
+            <p className="mt-1 text-foreground">{viewComparison.summary}</p>
           </AlertDescription>
         </Alert>
 
@@ -637,7 +636,7 @@ const renderFieldValue = (value: any, type: string) => {
           <CardContent>
             <div className="space-y-6">
               {viewComparison.changes.map((change, index) => (
-                <div key={index} className="border rounded-lg p-4 bg-muted/30">
+                <div key={index} className="border rounded-sm p-4 bg-muted/30">
                   {/* Field Name */}
                   <div className="mb-4 pb-2 border-b">
                     <h4 className="font-semibold text-base capitalize flex items-center gap-2">
@@ -653,12 +652,12 @@ const renderFieldValue = (value: any, type: string) => {
                     {/* BEFORE */}
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 mb-2">
-                        <div className="h-2 w-2 rounded-full bg-red-500"></div>
-                        <strong className="text-sm text-red-700">
+                        <div className="h-2 w-2 rounded-full bg-destructive"></div>
+                        <strong className="text-sm text-destructive">
                           Current ({viewComparison.current.version})
                         </strong>
                       </div>
-                      <div className="bg-red-50 border border-red-200 rounded p-3">
+                      <div className="bg-destructive/5 border border-destructive/30 rounded p-3">
                         {renderFieldValue(change.before, change.type)}
                       </div>
                     </div>
@@ -666,12 +665,12 @@ const renderFieldValue = (value: any, type: string) => {
                     {/* AFTER */}
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 mb-2">
-                        <div className="h-2 w-2 rounded-full bg-green-500"></div>
-                        <strong className="text-sm text-green-700">
+                        <div className="h-2 w-2 rounded-full bg-tier-public"></div>
+                        <strong className="text-sm text-tier-public">
                           Proposed ({viewComparison.proposed.version})
                         </strong>
                       </div>
-                      <div className="bg-green-50 border border-green-200 rounded p-3">
+                      <div className="bg-tier-public/5 border border-tier-public/30 rounded p-3">
                         {renderFieldValue(change.after, change.type)}
                       </div>
                     </div>

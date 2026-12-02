@@ -1,144 +1,81 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
-import { Eye, EyeOff } from "lucide-react";
+import { AuthHeading, FormNotice, PasswordInput } from "@/components/AuthForm";
 
 const Login = () => {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { state } = useLocation() as { state?: { message?: string; email?: string } };
   const redirect = searchParams.get("redirect");
   const authSearch = redirect ? `?${new URLSearchParams({ redirect })}` : "";
   const { login } = useAuth();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(state?.email || "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
-
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password })
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ""}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: email.trim(), password }),
       });
-      
-      const data = await res.json();
-      
-      if (!res.ok) {
-        throw new Error(data?.errors?.[0]?.msg || data?.message || 'Login failed');
-      }
-      
-      if (data.token) {
-        await login(data.token);
-      } else {
-        throw new Error('No token received');
-      }
-    } catch (err: any) {
-      console.error('Login error:', err);
-      setError(err.message || 'Login failed. Please try again.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.errors?.[0]?.msg || data?.message || "Sign-in failed");
+      if (!data.token) throw new Error("No token received");
+      await login(data.token);
+    } catch (caught) {
+      const err = caught as Error;
+      setError(err.message === "Failed to fetch" ? "Cannot reach the server. Check your connection and try again." : err.message || "Sign-in failed. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1 flex items-center justify-center px-4 py-12">
-        <Card className="w-full max-w-md shadow-xl card-texture">
-          <CardHeader className="text-center">
-            <CardTitle className="text-3xl font-heading text-primary">
-              Welcome Back
-            </CardTitle>
-            <CardDescription>
-              Sign in to upload and manage content
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
-                  {error}
-                </div>
-              )}
+    <>
+      <AuthHeading eyebrow="Contributor workspace" title={<>Welcome <em className="font-normal text-primary">back</em>.</>}>
+        Sign in to share stories, track your submissions and manage consent.
+      </AuthHeading>
 
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input 
-                  id="email" 
-                  type="email" 
-                  placeholder="your.email@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  disabled={loading}
-                />
-              </div>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {state?.message && <FormNotice tone="success">{state.message}</FormNotice>}
+        {error && <FormNotice tone="error">{error}</FormNotice>}
+        <fieldset disabled={loading} className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between">
+              <Label htmlFor="password">Password</Label>
+              <Link to="/forgot-password" className="link text-sm text-muted-foreground">
+                Forgot password?
+              </Link>
+            </div>
+            <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </div>
+          <Button type="submit" className="w-full" size="lg">
+            {loading ? "Signing in…" : "Sign in"}
+          </Button>
+        </fieldset>
+      </form>
 
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <Input 
-                    id="password" 
-                    type={showPassword ? "text" : "password"} 
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    disabled={loading}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5" />
-                    ) : (
-                      <Eye className="h-5 w-5" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div className="text-right">
-                <button
-                  type="button"
-                  onClick={() => navigate('/forgot-password')}
-                  className="text-sm text-primary hover:underline"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-
-              <Button type="submit" className="w-full" size="lg" disabled={loading}>
-                {loading ? 'Logging in...' : 'Login'}
-              </Button>
-
-              <div className="text-center pt-4">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/signup${authSearch}`)}
-                  className="text-sm text-primary hover:underline"
-                >
-                  Don't have an account? Sign up
-                </button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+      <p className="mt-8 border-t pt-6 text-sm text-muted-foreground">
+        New to the archive?{" "}
+        <Link to={`/signup${authSearch}`} className="link font-medium text-foreground">
+          Create an account
+        </Link>
+      </p>
+    </>
   );
 };
 

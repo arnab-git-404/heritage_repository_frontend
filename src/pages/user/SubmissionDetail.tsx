@@ -135,7 +135,7 @@ const SubmissionDetail = () => {
         description: error.message || "Failed to load submission details",
         variant: "destructive",
       });
-      navigate("/profile");
+      navigate("/user/dashboard/submissions");
     } finally {
       setLoading(false);
     }
@@ -169,15 +169,15 @@ const SubmissionDetail = () => {
         <img
           src={url}
           alt={title}
-          className="w-full max-h-96 object-contain rounded-lg cursor-pointer hover:opacity-90 transition"
-          onClick={() => window.open(url, "_blank")}
+          className="w-full max-h-96 object-contain rounded-sm cursor-pointer hover:opacity-90 transition"
+          onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
         />
       );
     }
 
     if (isVideo) {
       return (
-        <video src={url} controls className="w-full max-h-96 rounded-lg">
+        <video src={url} controls className="w-full max-h-96 rounded-sm">
           Your browser does not support the video tag.
         </video>
       );
@@ -194,7 +194,7 @@ const SubmissionDetail = () => {
     if (isPdf) {
       return (
         <div className="space-y-4">
-          <div className="border rounded-lg overflow-hidden bg-gray-50">
+          <div className="border rounded-sm overflow-hidden bg-muted">
             <iframe
               src={`${url}#toolbar=1&navpanes=0&scrollbar=1`}
               className="w-full h-[500px] border-0"
@@ -202,7 +202,7 @@ const SubmissionDetail = () => {
             />
           </div>
           <div className="flex gap-2 justify-center">
-            <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank")}>
+            <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>
               <Eye className="h-4 w-4 mr-2" />
               Open in New Tab
             </Button>
@@ -227,11 +227,11 @@ const SubmissionDetail = () => {
     }
 
     return (
-      <div className="flex flex-col items-center gap-4 p-8 bg-muted/20 rounded-lg">
+      <div className="flex flex-col items-center gap-4 p-8 bg-muted/20 rounded-sm">
         <FileText className="h-12 w-12 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">{title}</p>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank")}>
+          <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>
             <Eye className="h-4 w-4 mr-2" />
             View
           </Button>
@@ -284,9 +284,9 @@ const SubmissionDetail = () => {
             <CardDescription>The submission you're looking for doesn't exist.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate("/profile")}>
+            <Button onClick={() => navigate("/user/dashboard/submissions")}>
               <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Profile
+              Back to submissions
             </Button>
           </CardContent>
         </Card>
@@ -299,13 +299,13 @@ const SubmissionDetail = () => {
   const isRejected = submission.status === "rejected";
 
   return (
-    <div className="min-h-screen py-8">
-      <div className="px-4 mx-auto max-w-6xl space-y-6">
+    <div className="py-10 md:py-14">
+      <div className="container max-w-6xl space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <Button variant="ghost" onClick={() => navigate("/profile")}>
+          <Button variant="ghost" onClick={() => navigate("/user/dashboard/submissions")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Profile
+            Back to submissions
           </Button>
           <div className="flex items-center gap-2">
             {canEdit && (
@@ -317,7 +317,7 @@ const SubmissionDetail = () => {
             {submission.amendmentStatus.currentVersion > 1 && (
               <Button
                 variant="outline"
-                onClick={() => navigate(`/profile/submissions/${id}/history`)}
+                onClick={() => navigate(`/user/dashboard/profile/submissions/${id}/history`)}
               >
                 <History className="h-4 w-4 mr-2" />
                 Version History ({submission.amendmentStatus.currentVersion})
@@ -359,8 +359,8 @@ const SubmissionDetail = () => {
 
         {/* Status Alerts */}
         {isPending && (
-          <Alert className="border-yellow-500 bg-yellow-50">
-            <Clock className="h-4 w-4 text-yellow-600" />
+          <Alert className="border-tier-restricted bg-tier-restricted/5">
+            <Clock className="h-4 w-4 text-tier-restricted" />
             <AlertTitle>Awaiting Initial Approval</AlertTitle>
             <AlertDescription>
               Your submission is pending admin review. You cannot make changes until it's approved.
@@ -369,8 +369,8 @@ const SubmissionDetail = () => {
         )}
 
         {isRejected && (
-          <Alert className="border-red-500 bg-red-50">
-            <XCircle className="h-4 w-4 text-red-600" />
+          <Alert className="border-destructive bg-destructive/5">
+            <XCircle className="h-4 w-4 text-destructive" />
             <AlertTitle>Submission Rejected</AlertTitle>
             <AlertDescription>
               {submission.rejectionReason || "No reason provided"}
@@ -379,8 +379,8 @@ const SubmissionDetail = () => {
         )}
 
         {submission.amendmentStatus?.pending && (
-          <Alert className="border-blue-500 bg-blue-50">
-            <Clock className="h-4 w-4 text-blue-600" />
+          <Alert className="border-foreground/60 bg-muted">
+            <Clock className="h-4 w-4 text-primary" />
             <AlertTitle>Amendment Pending Review</AlertTitle>
             <AlertDescription>
               <p className="font-semibold">
@@ -396,8 +396,8 @@ const SubmissionDetail = () => {
 
         {submission.amendmentStatus?.latestRejected &&
           !submission.amendmentStatus.pending && (
-            <Alert className="border-red-500 bg-red-50">
-              <XCircle className="h-4 w-4 text-red-600" />
+            <Alert className="border-destructive bg-destructive/5">
+              <XCircle className="h-4 w-4 text-destructive" />
               <AlertTitle>Previous Amendment Rejected</AlertTitle>
               <AlertDescription>
                 <p>
@@ -586,12 +586,12 @@ const SubmissionDetail = () => {
               {submission.contentWarnings && submission.contentWarnings.length > 0 && (
                 <div>
                   <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                    <AlertTriangle className="h-4 w-4 text-tier-restricted" />
                     Content Warnings
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {submission.contentWarnings.map((warning, idx) => (
-                      <Badge key={idx} variant="outline" className="text-yellow-700">
+                      <Badge key={idx} variant="outline" className="text-tier-restricted">
                         {warning}
                       </Badge>
                     ))}
@@ -610,12 +610,12 @@ const SubmissionDetail = () => {
           <AccordionItem value="consent">
             <AccordionTrigger className="text-lg font-semibold">
               <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-blue-600" />
+                <Shield className="h-5 w-5 text-primary" />
                 Consent Documentation
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-4">
-              <Card className="border-2 border-blue-200 bg-blue-50/50">
+              <Card className="border-2 border-foreground/20 bg-muted">
                 <CardContent className="pt-6 space-y-4">
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
@@ -644,7 +644,7 @@ const SubmissionDetail = () => {
                         <span className="font-semibold text-sm">Permissions:</span>
                         <div className="flex flex-wrap gap-2 mt-2">
                           {submission.consent.permissionType.map((permission, idx) => (
-                            <Badge key={idx} variant="outline" className="bg-white">
+                            <Badge key={idx} variant="outline" className="bg-card">
                               <CheckCircle2 className="h-3 w-3 mr-1" />
                               {permission}
                             </Badge>
@@ -656,7 +656,7 @@ const SubmissionDetail = () => {
                   {submission.consent.digitalSignature && (
                     <div>
                       <span className="font-semibold text-sm">Digital Signature:</span>
-                      <p className="text-xs font-mono bg-white p-2 rounded mt-1">
+                      <p className="text-xs font-mono bg-card p-2 rounded mt-1">
                         {submission.consent.digitalSignature}
                       </p>
                     </div>

@@ -1,3 +1,4 @@
+import { getAdminToken } from "@/lib/adminAuth";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -101,7 +102,7 @@ const Approved = () => {
 
   const getAuthHeaders = () => {
     const token =
-      localStorage.getItem("adminToken") || localStorage.getItem("auth_token");
+      getAdminToken();
     return {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
@@ -116,37 +117,9 @@ const Approved = () => {
     fetchSubmissions();
   }, [currentPage, itemsPerPage, searchTerm, culturalDomainFilter, countryFilter, sortBy]);
 
-//   const fetchSubmissions = async () => {
-//     setLoading(true);
-//     try {
-//       const response = await fetch(
-//         `${API_URL}/api/admin/submissions?status=approved`,
-//         { headers: getAuthHeaders() },
-//       );
 
-//       if (response.status === 401 || response.status === 403) {
-//         navigate("/admin/login", { replace: true });
-//         return;
-//       }
 
-//       const data = await response.json();
-//       if (!response.ok)
-//         throw new Error(
-//           data?.errors?.[0]?.msg || "Failed to fetch submissions",
-//         );
 
-//       setSubmissions(data.submissions || []);
-//     } catch (error: any) {
-//       toast({
-//         title: "Error",
-//         description: error.message || "Failed to fetch approved submissions",
-//         variant: "destructive",
-//       });
-//       setSubmissions([]);
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
 
   const fetchSubmissions = async () => {
     setLoading(true);
@@ -183,43 +156,9 @@ const Approved = () => {
 //   const filterAndSortSubmissions = () => {
 //     let filtered = [...submissions];
 
-//     // Search filter
-//     if (searchTerm) {
-//       filtered = filtered.filter(
-//         (sub) =>
-//           sub.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//           sub.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//           sub.tribe.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//           sub.userId.name.toLowerCase().includes(searchTerm.toLowerCase()),
-//       );
-//     }
 
-//     // Cultural domain filter
-//     if (culturalDomainFilter !== "all") {
-//       filtered = filtered.filter(
-//         (sub) => sub.culturalDomain === culturalDomainFilter,
-//       );
-//     }
 
-//     // Country filter
-//     if (countryFilter !== "all") {
-//       filtered = filtered.filter((sub) => sub.country === countryFilter);
-//     }
 
-//     // Sort
-//     filtered.sort((a, b) => {
-//       if (sortBy === "recent") {
-//         return (
-//           new Date(b.reviewedAt || b.updatedAt).getTime() -
-//           new Date(a.reviewedAt || a.updatedAt).getTime()
-//         );
-//       } else if (sortBy === "views") {
-//         return (b.views || 0) - (a.views || 0);
-//       } else if (sortBy === "downloads") {
-//         return (b.downloads || 0) - (a.downloads || 0);
-//       }
-//       return 0;
-//     });
 
 //     setFilteredSubmissions(filtered);
 //   };
@@ -285,15 +224,15 @@ const Approved = () => {
         <img
           src={url}
           alt="Content preview"
-          className="w-full max-h-64 object-contain rounded-lg cursor-pointer hover:opacity-90 transition"
-          onClick={() => window.open(url, "_blank")}
+          className="w-full max-h-64 object-contain rounded-sm cursor-pointer hover:opacity-90 transition"
+          onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
         />
       );
     }
 
     if (isVideo) {
       return (
-        <video src={url} controls className="w-full max-h-64 rounded-lg" />
+        <video src={url} controls className="w-full max-h-64 rounded-sm" />
       );
     }
 
@@ -302,12 +241,12 @@ const Approved = () => {
     }
 
     return (
-      <div className="flex flex-col items-center gap-4 p-8 bg-muted/20 rounded-lg">
+      <div className="flex flex-col items-center gap-4 p-8 bg-muted/20 rounded-sm">
         <FileText className="h-12 w-12 text-muted-foreground" />
         <Button
           variant="outline"
           size="sm"
-          onClick={() => window.open(url, "_blank")}
+          onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
         >
           <Eye className="h-4 w-4 mr-2" />
           View Document
@@ -324,7 +263,7 @@ const Approved = () => {
   const renderSubmissionCard = (submission: Submission) => (
     <Card
       key={submission._id}
-      className="overflow-hidden hover:shadow-lg transition-shadow"
+      className="overflow-hidden"
     >
       <CardHeader>
         <div className="flex items-start justify-between">
@@ -371,7 +310,7 @@ const Approved = () => {
           <div className="flex items-start gap-2">
             <Badge
               variant="default"
-              className="bg-green-100 text-green-800 hover:bg-green-200"
+              className="bg-tier-public/10 text-tier-public hover:bg-tier-public/15"
             >
               <CheckCircle2 className="h-3 w-3 mr-1" />
               Approved
@@ -392,7 +331,7 @@ const Approved = () => {
                   View Details
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => window.open(submission.contentUrl, "_blank")}
+                  onClick={() => window.open(submission.contentUrl, "_blank", "noopener,noreferrer")}
                 >
                   <Download className="h-4 w-4 mr-2" />
                   Download Content
@@ -403,7 +342,7 @@ const Approved = () => {
                     setSelectedSubmission(submission);
                     setDeleteDialogOpen(true);
                   }}
-                  className="text-red-600"
+                  className="text-destructive"
                 >
                   <Trash2 className="h-4 w-4 mr-2" />
                   Delete
@@ -427,7 +366,7 @@ const Approved = () => {
             {submission.village && (
               <Badge variant="outline">{submission.village}</Badge>
             )}
-            <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-200">
+            <Badge className="bg-primary/10 text-primary hover:bg-primary/15">
               {submission.culturalDomain}
             </Badge>
           </div>
@@ -483,12 +422,10 @@ const Approved = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="mb-2 flex flex-col gap-5 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="text-3xl font-heading font-bold flex items-center gap-2">
-            <CheckCircle2 className="h-8 w-8 text-green-600" />
-            Approved Content
-          </h2>
+          <p className="eyebrow mb-2">Review · Published</p>
+            <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Approved Content</h1>
           <p className="text-muted-foreground mt-1">
             {totalCount } approved submission
             {totalCount !== 1 ? "s" : ""}
@@ -501,19 +438,19 @@ const Approved = () => {
        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Approved</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-green-600" />
+            <CheckCircle2 className="h-4 w-4 text-tier-public" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalCount}</div>
+            <div className="font-display text-4xl font-medium tabular-nums">{totalCount}</div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Views</CardTitle>
-            <Eye className="h-4 w-4 text-blue-600" />
+            <Eye className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {submissions.reduce((sum, sub) => sum + (sub.views || 0), 0)}
             </div>
           </CardContent>
@@ -523,10 +460,10 @@ const Approved = () => {
             <CardTitle className="text-sm font-medium">
               Total Downloads
             </CardTitle>
-            <Download className="h-4 w-4 text-purple-600" />
+            <Download className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {submissions.reduce((sum, sub) => sum + (sub.downloads || 0), 0)}
             </div>
           </CardContent>
@@ -536,10 +473,10 @@ const Approved = () => {
             <CardTitle className="text-sm font-medium">
               Avg. Views/Item
             </CardTitle>
-            <TrendingUp className="h-4 w-4 text-orange-600" />
+            <TrendingUp className="h-4 w-4 text-tier-restricted" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {submissions.length > 0
                 ? Math.round(
                     submissions.reduce(
@@ -736,7 +673,7 @@ const Approved = () => {
                 </div>
                 <Badge
                   variant="default"
-                  className="bg-green-100 text-green-800"
+                  className="bg-tier-public/10 text-tier-public"
                 >
                   Approved
                 </Badge>
@@ -801,7 +738,7 @@ const Approved = () => {
                 </div>
 
                 {selectedSubmission.reviewedBy && (
-                  <div className="p-4 bg-green-50 dark:bg-green-950 rounded-lg">
+                  <div className="p-4 bg-tier-public/5  rounded-sm">
                     <h4 className="text-sm font-semibold mb-2">
                       Review Information
                     </h4>
@@ -829,7 +766,7 @@ const Approved = () => {
               <Button
                 variant="outline"
                 onClick={() =>
-                  window.open(selectedSubmission.contentUrl, "_blank")
+                  window.open(selectedSubmission.contentUrl, "_blank", "noopener,noreferrer")
                 }
               >
                 <Download className="h-4 w-4 mr-2" />

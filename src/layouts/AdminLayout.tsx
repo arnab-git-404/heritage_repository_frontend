@@ -1,271 +1,203 @@
-import { useEffect, useState } from "react";
-import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useCallback, useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  BarChart3,
-  FileText,
-  CheckCircle2,
-  XCircle,
-  Users,
-  Menu,
-  LogOut,
-  RefreshCw,
-  Bell,
-  Settings,
   Activity,
+  ArrowUpRight,
+  CheckCircle2,
+  FilePen,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
   ShieldCheck,
+  Users,
+  XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import ThemeToggle from "@/components/ThemeToggle";
 import { useToast } from "@/hooks/use-toast";
-import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler"
 import { websiteUrl } from "@/lib/links";
+import { clearAdminSession, getAdminToken } from "@/lib/adminAuth";
+import { cn } from "@/lib/utils";
 
+const API_URL = import.meta.env.VITE_API_URL || "";
 
-interface AdminLayoutProps {
-  children?: React.ReactNode;
-}
+type Stats = { pendingSubmissions?: number; amendmentRequests?: number };
 
-const AdminLayout = ({ children }: AdminLayoutProps) => {
+const sections = [
+  {
+    label: "Review",
+    items: [
+      { title: "Overview", href: "/admin", icon: LayoutDashboard, end: true },
+      { title: "Pending", href: "/admin/pending", icon: Inbox, count: "pendingSubmissions" as const },
+      { title: "Amendments", href: "/admin/amendments", icon: FilePen, count: "amendmentRequests" as const },
+      { title: "Approved", href: "/admin/approved", icon: CheckCircle2 },
+      { title: "Rejected", href: "/admin/rejected", icon: XCircle },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      { title: "Users", href: "/admin/users", icon: Users },
+      { title: "Roles & permissions", href: "/admin/roles", icon: ShieldCheck },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { title: "Activity logs", href: "/admin/activity-logs", icon: Activity },
+      { title: "Settings", href: "/admin/settings", icon: Settings },
+    ],
+  },
+];
+
+export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
 
-  const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-  useEffect(() => {
-    const token = localStorage.getItem("adminToken") || localStorage.getItem("auth_token");
-    if (!token) {
+  const signOut = useCallback(
+    (message?: string) => {
+      clearAdminSession();
+      if (message) toast({ title: "Signed out", description: message });
       navigate("/admin/login", { replace: true });
-    } else {
-      fetchStats();
-    }
-  }, [navigate]);
+    },
+    [navigate, toast],
+  );
 
-  const getAuthHeaders = () => {
-    const token = localStorage.getItem("adminToken") || localStorage.getItem("auth_token");
-    return {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
-  };
-
-  const fetchStats = async () => {
+  // Also validates the session: an expired token or a non-admin account goes back to sign-in.
+  const fetchStats = useCallback(async () => {
+    const token = getAdminToken();
+    if (!token) return signOut();
     try {
-      const response = await fetch(`${API_URL}/api/admin/stats`, {
-        headers: getAuthHeaders(),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setStats(data.stats);
-      }
+      const response = await fetch(`${API_URL}/api/admin/stats`, { headers: { Authorization: `Bearer ${token}` } });
+      if (response.status === 401) return signOut("Your session has expired. Please sign in again.");
+      if (response.status === 403) return signOut("This account does not have admin access.");
+      if (response.ok) setStats((await response.json()).stats);
     } catch (error) {
       console.error("Failed to fetch stats:", error);
     }
-  };
+  }, [signOut]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("adminToken");
-    localStorage.removeItem("auth_token");
-    toast({ title: "Logged out", description: "Successfully logged out" });
-    navigate("/admin/login", { replace: true });
-  };
+  // Refresh the review counts on each navigation so badges reflect approvals just made.
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats, location.pathname]);
 
-  const navItems = [
-    {
-      title: "Dashboard",
-      href: "/admin",
-      icon: BarChart3,
-      badge: null,
-    },
-    {
-      title: "Pending",
-      href: "/admin/pending",
-      icon: FileText,
-      badge: stats?.pendingSubmissions || null,
-      badgeVariant: "secondary" as const,
-    },
-    {
-      title: "Approved",
-      href: "/admin/approved",
-      icon: CheckCircle2,
-      badge: null,
-    },
-    {
-      title: "Rejected",
-      href: "/admin/rejected",
-      icon: XCircle,
-      badge: null,
-    },
-    {
-      title: "Users",
-      href: "/admin/users",
-      icon: Users,
-      badge: null,
-    },
-    {
-      title: "Activity logs",
-      href: "/admin/activity-logs",
-      icon: Activity,
-      badge: null,
-    },
-    {
-      title: "Roles & permissions",
-      href: "/admin/roles",
-      icon: ShieldCheck,
-      badge: null,
-    },
-    {
-      title: "Amendments",
-      href: "/admin/amendments",
-      icon: FileText,
-      badge: stats?.amendmentRequests || null,
-      badgeVariant: "secondary" as const,
-    }
+  useEffect(() => setMobileOpen(false), [location.pathname]);
 
-  ];
-
-  const SidebarContent = () => (
-    <div className="flex flex-col h-full">
-      <div className="p-6 flex justify-between items-center">
-
-        <h2 className="text-2xl font-heading font-bold text-primary">
-          Admin Panel
-        </h2>
-        {/* <p className="text-sm text-muted-foreground mt-1">
-          Heritage Repository
-        </p> */}
-
-        <AnimatedThemeToggler />
-
+  const sidebar = (
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+      <div aria-hidden="true" className="shawl-band h-2 shrink-0" />
+      <div className="flex items-start justify-between gap-2 px-6 pb-6 pt-7">
+        <Link to="/admin" className="block">
+          <span className="block font-display text-[1.65rem] font-semibold leading-none tracking-tight">Heritage</span>
+          <span className="block font-display text-[1.65rem] font-semibold leading-tight tracking-tight">Repository</span>
+          <span className="eyebrow mt-2 block text-sidebar-foreground/50">Admin console</span>
+        </Link>
+        <ThemeToggle className="text-sidebar-foreground/60 hover:bg-white/10 hover:text-sidebar-foreground" />
       </div>
 
-      <Separator />
+      <nav aria-label="Admin navigation" className="scrollbar-none min-h-0 flex-1 space-y-7 overflow-y-auto px-3 pb-6">
+        {sections.map((section) => (
+          <div key={section.label}>
+            <p className="eyebrow mb-2 px-3 text-sidebar-foreground/40">{section.label}</p>
+            <ul className="space-y-0.5">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const count = "count" in item && item.count ? stats?.[item.count] : 0;
+                return (
+                  <li key={item.href}>
+                    <NavLink
+                      to={item.href}
+                      end={"end" in item ? item.end : false}
+                      className={({ isActive }) =>
+                        cn(
+                          "group flex items-center gap-3 border-l-2 px-3 py-2 text-[0.92rem] transition-colors",
+                          isActive
+                            ? "border-primary bg-white/[0.06] text-sidebar-foreground"
+                            : "border-transparent text-sidebar-foreground/65 hover:bg-white/[0.04] hover:text-sidebar-foreground",
+                        )
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
+                      <span className="flex-1">{item.title}</span>
+                      {!!count && (
+                        <span className="min-w-[1.5rem] bg-primary px-1.5 py-0.5 text-center text-[0.68rem] font-semibold tabular-nums text-primary-foreground">
+                          {count}
+                          <span className="sr-only"> waiting</span>
+                        </span>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
 
-      <ScrollArea className="flex-1 px-3 py-4">
-        <nav className="space-y-2">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = location.pathname === item.href;
-
-            return (
-              <Link
-                key={item.href}
-                to={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-all hover:bg-accent ${
-                  isActive ? "bg-accent text-accent-foreground" : "text-muted-foreground"
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="flex-1">{item.title}</span>
-                {item.badge !== null && item.badge > 0 && (
-                  <Badge variant={item.badgeVariant || "default"} className="ml-auto">
-                    {item.badge}
-                  </Badge>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-      </ScrollArea>
-
-      <Separator />
-
-      <div className="p-4 space-y-2">
-        <Button variant="outline" className="w-full justify-start" asChild>
-          <a href={websiteUrl()}>Visit website</a>
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full justify-start"
-          onClick={() => navigate("/admin/settings")}
+      <div className="space-y-1 border-t border-white/10 px-3 py-4">
+        <a
+          href={websiteUrl()}
+          className="flex items-center gap-3 px-3 py-2 text-[0.92rem] text-sidebar-foreground/65 transition-colors hover:text-sidebar-foreground"
         >
-          <Settings className="h-4 w-4 mr-2" />
-          Settings
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full justify-start text-red-600 hover:text-red-700 hover:bg-red-50"
-          onClick={handleLogout}
+          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          Public website
+        </a>
+        <button
+          type="button"
+          onClick={() => signOut("You have been signed out.")}
+          className="flex w-full items-center gap-3 px-3 py-2 text-left text-[0.92rem] text-sidebar-foreground/65 transition-colors hover:text-primary"
         >
-          <LogOut className="h-4 w-4 mr-2" />
-          Logout
-        </Button>
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Sign out
+        </button>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Mobile Header */}
-      <header className="lg:hidden border-b bg-card sticky top-0 z-50 shadow-sm">
-        <div className="flex items-center justify-between px-4 py-3">
+    <div className="min-h-screen bg-background lg:flex">
+      <a
+        href="#admin-main"
+        className="sr-only z-[60] bg-foreground px-4 py-2 text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
+
+      {/* Mobile header */}
+      <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur lg:hidden">
+        <div aria-hidden="true" className="shawl-band h-1.5" />
+        <div className="flex h-14 items-center justify-between px-4">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="h-6 w-6" />
-              </Button>
+              <button type="button" aria-label="Open navigation" className="rounded-sm p-2 hover:bg-muted">
+                <Menu className="h-5 w-5" />
+              </button>
             </SheetTrigger>
-            <SheetContent side="left" className="p-0 w-72">
-              <SidebarContent />
+            <SheetContent side="left" className="w-72 border-0 p-0 [&>button]:text-sidebar-foreground">
+              <SheetTitle className="sr-only">Admin navigation</SheetTitle>
+              {sidebar}
             </SheetContent>
           </Sheet>
-
-          <h1 className="text-lg font-heading font-bold text-primary">
-            Admin Dashboard
-          </h1>
-
-          <Button variant="ghost" size="icon" onClick={fetchStats}>
-            <RefreshCw className="h-5 w-5" />
-          </Button>
+          <Link to="/admin" className="font-display text-xl font-semibold">
+            Heritage Repository
+          </Link>
+          <span className="eyebrow">Admin</span>
         </div>
       </header>
 
-      <div className="lg:flex">
-        {/* Desktop Sidebar */}
-        <aside className="hidden lg:block w-64 border-r bg-card h-screen sticky top-0">
-          <SidebarContent />
-        </aside>
+      <aside className="sticky top-0 hidden h-screen w-[17rem] shrink-0 lg:block">{sidebar}</aside>
 
-        {/* Main Content */}
-        <main className="flex-1 min-w-0 min-h-screen">
-          {/* Desktop Header */}
-          {/* <header className="hidden lg:block border-b bg-card sticky top-0 z-40 shadow-sm">
-            <div className="px-6 py-4 flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-heading font-bold text-primary">
-                  {navItems.find((item) => item.href === location.pathname)?.title || "Dashboard"}
-                </h1>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Manage submissions and users
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon">
-                  <Bell className="h-5 w-5" />
-                </Button>
-                <Button variant="outline" size="icon" onClick={fetchStats}>
-                  <RefreshCw className="h-5 w-5" />
-                </Button>
-              </div>
-            </div>
-          </header> */}
-
-          {/* Page Content */}
-          <div className="p-4 lg:p-6">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+      <main id="admin-main" className="min-w-0 flex-1">
+        <div className="mx-auto max-w-[1400px] px-5 py-8 md:px-8 lg:px-10 lg:py-10">
+          <Outlet />
+        </div>
+      </main>
     </div>
   );
-};
-
-export default AdminLayout;
+}

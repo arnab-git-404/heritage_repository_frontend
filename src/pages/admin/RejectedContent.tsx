@@ -1,3 +1,4 @@
+import { getAdminToken } from "@/lib/adminAuth";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -165,7 +166,7 @@ const Rejected = () => {
   const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("adminToken") || localStorage.getItem("auth_token");
+    const token = getAdminToken();
     return {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
@@ -308,14 +309,14 @@ const Rejected = () => {
         <img
           src={url}
           alt={title}
-          className="w-full max-h-64 object-contain rounded-lg cursor-pointer hover:opacity-90 transition"
-          onClick={() => window.open(url, "_blank")}
+          className="w-full max-h-64 object-contain rounded-sm cursor-pointer hover:opacity-90 transition"
+          onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
         />
       );
     }
 
     if (isVideo) {
-      return <video src={url} controls className="w-full max-h-64 rounded-lg" />;
+      return <video src={url} controls className="w-full max-h-64 rounded-sm" />;
     }
 
     if (isAudio) {
@@ -325,7 +326,7 @@ const Rejected = () => {
     if (isPdf) {
       return (
         <div className="space-y-4">
-          <div className="border rounded-lg overflow-hidden bg-gray-50">
+          <div className="border rounded-sm overflow-hidden bg-muted">
             <iframe
               src={`${url}#toolbar=1&navpanes=0&scrollbar=1`}
               className="w-full h-96 border-0"
@@ -333,7 +334,7 @@ const Rejected = () => {
             />
           </div>
           <div className="flex gap-2 justify-center">
-            <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank")}>
+            <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>
               <Eye className="h-4 w-4 mr-2" />
               Open in New Tab
             </Button>
@@ -358,11 +359,11 @@ const Rejected = () => {
     }
 
     return (
-      <div className="flex flex-col items-center gap-4 p-8 bg-muted/20 rounded-lg">
+      <div className="flex flex-col items-center gap-4 p-8 bg-muted/20 rounded-sm">
         <FileText className="h-12 w-12 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">{title}</p>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank")}>
+          <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>
             <Eye className="h-4 w-4 mr-2" />
             View
           </Button>
@@ -387,10 +388,10 @@ const Rejected = () => {
   };
 
   const renderConsentDetails = (consent: Submission["consent"]) => (
-    <Card className="border-2 border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
+    <Card className="border-2 border-foreground/20 bg-muted ">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
-          <Shield className="h-5 w-5 text-blue-600" />
+          <Shield className="h-5 w-5 text-primary" />
           Consent Document
         </CardTitle>
       </CardHeader>
@@ -450,7 +451,7 @@ const Rejected = () => {
   const renderGridView = () => (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       {submissions.map((submission) => (
-        <Card key={submission._id} className="overflow-hidden hover:shadow-lg transition-shadow border-red-200">
+        <Card key={submission._id} className="overflow-hidden border-destructive/30">
           <CardHeader>
             <div className="flex items-start justify-between">
               <div className="flex-1">
@@ -505,7 +506,7 @@ const Rejected = () => {
                         setReReviewDialogOpen(true);
                       }}
                     >
-                      <RotateCcw className="h-4 w-4 mr-2 text-blue-600" />
+                      <RotateCcw className="h-4 w-4 mr-2 text-primary" />
                       Re-Review
                     </DropdownMenuItem>
                     <DropdownMenuItem
@@ -513,7 +514,7 @@ const Rejected = () => {
                         setSelectedSubmission(submission);
                         setDeleteDialogOpen(true);
                       }}
-                      className="text-red-600"
+                      className="text-destructive"
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete Permanently
@@ -526,7 +527,7 @@ const Rejected = () => {
 
           <CardContent className="space-y-4">
             {/* Rejection Reason Alert */}
-            <Alert variant="destructive" className="border-red-300">
+            <Alert variant="destructive" className="border-destructive/30">
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>Rejection Reason</AlertTitle>
               <AlertDescription className="text-sm">
@@ -542,7 +543,7 @@ const Rejected = () => {
               <div className="flex flex-wrap gap-2">
                 <Badge variant="outline">{submission.country}</Badge>
                 <Badge variant="outline">{submission.tribe}</Badge>
-                <Badge className="bg-purple-100 text-purple-800">
+                <Badge className="bg-primary/10 text-primary">
                   {submission.culturalDomain}
                 </Badge>
               </div>
@@ -595,7 +596,7 @@ const Rejected = () => {
   );
 
   const renderTableView = () => (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="border rounded-sm overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
@@ -610,7 +611,7 @@ const Rejected = () => {
         </TableHeader>
         <TableBody>
           {submissions.map((submission) => (
-            <TableRow key={submission._id} className="bg-red-50/30 dark:bg-red-950/10">
+            <TableRow key={submission._id} className="bg-destructive/5 ">
               <TableCell>
                 <div className="max-w-[200px]">
                   <p className="font-medium truncate">{submission.title}</p>
@@ -646,7 +647,7 @@ const Rejected = () => {
               </TableCell>
               <TableCell>
                 <div className="max-w-[200px]">
-                  <p className="text-sm text-red-700 dark:text-red-400 line-clamp-2">
+                  <p className="text-sm text-destructive  line-clamp-2">
                     {submission.rejectionReason || "No reason provided"}
                   </p>
                 </div>
@@ -707,12 +708,10 @@ const Rejected = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="mb-2 flex flex-col gap-5 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="text-3xl font-heading font-bold flex items-center gap-2">
-            <XCircle className="h-8 w-8 text-red-600" />
-            Rejected Submissions
-          </h2>
+          <p className="eyebrow mb-2">Review · Archive</p>
+            <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Rejected Submissions</h1>
           <p className="text-muted-foreground mt-1">
             {totalCount} rejected submission{totalCount !== 1 ? 's' : ''}
           </p>
@@ -893,7 +892,7 @@ const Rejected = () => {
         <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <XCircle className="h-5 w-5 text-red-600" />
+              <XCircle className="h-5 w-5 text-destructive" />
               Rejected Submission Details
             </DialogTitle>
           </DialogHeader>
@@ -994,7 +993,7 @@ const Rejected = () => {
                 <AccordionItem value="consent">
                   <AccordionTrigger className="text-lg font-semibold">
                     <div className="flex items-center gap-2">
-                      <Shield className="h-5 w-5 text-blue-600" />
+                      <Shield className="h-5 w-5 text-primary" />
                       Consent Documentation
                     </div>
                   </AccordionTrigger>
@@ -1042,7 +1041,7 @@ const Rejected = () => {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <RotateCcw className="h-5 w-5 text-blue-600" />
+              <RotateCcw className="h-5 w-5 text-primary" />
               Move to Pending for Re-Review
             </DialogTitle>
             <DialogDescription>
@@ -1095,7 +1094,7 @@ const Rejected = () => {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
+            <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="h-5 w-5" />
               Permanently Delete Submission
             </DialogTitle>

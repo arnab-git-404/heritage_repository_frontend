@@ -1,11 +1,10 @@
 import { FormEvent, useState } from "react";
-import Footer from "@/components/Footer";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
-import { Eye, EyeOff } from "lucide-react";
+import { AuthHeading, FormNotice, PasswordInput, validatePassword } from "@/components/AuthForm";
 
 const SignUp = () => {
   const navigate = useNavigate();
@@ -16,173 +15,81 @@ const SignUp = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const validatePassword = (p: string): string | null => {
-    if (p.length < 8) return "Password must be at least 8 characters";
-    if (!/[A-Z]/.test(p)) return "Password must include an uppercase letter";
-    if (!/[a-z]/.test(p)) return "Password must include a lowercase letter";
-    if (!/[^A-Za-z0-9]/.test(p)) return "Password must include a special character";
-    return null;
-  };
+  const passwordError = password ? validatePassword(password) : null;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError("");
-    setPasswordError(null);
-    
-    const err = validatePassword(password);
-    if (err) {
-      setPasswordError(err);
-      setLoading(false);
-      return;
-    }
-
+    const problem = validatePassword(password);
+    if (problem) return setError(problem);
+    setLoading(true);
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name, email, password })
+      const response = await fetch(`${import.meta.env.VITE_API_URL || ""}/api/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data?.errors?.[0]?.msg || data?.message || 'Registration failed');
-      }
-
-      if (data.token) {
-        await login(data.token);
-      } else {
-        navigate(`/login${authSearch}`, {
-          state: { 
-            message: 'Registration successful! Please log in.',
-            email: email
-          },
-          replace: true 
-        });
-      }
-    } catch (err: any) {
-      console.error('Registration error:', err);
-      setError(err.message || 'An error occurred during registration');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.errors?.[0]?.msg || data?.message || "Registration failed");
+      if (data.token) await login(data.token);
+      else navigate(`/login${authSearch}`, { state: { message: "Account created. Please sign in.", email }, replace: true });
+    } catch (caught) {
+      const err = caught as Error;
+      setError(err.message || "An error occurred during registration");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1 py-12 px-4">
-        <div className="container mx-auto max-w-xl">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl md:text-4xl font-heading font-bold text-primary">
-              Create your account
-            </h1>
-            <p className="mt-2 text-muted-foreground text-sm md:text-base">
-              Sign up to contribute and manage your profile
+    <>
+      <AuthHeading eyebrow="Join the archive" title={<>Create your <em className="font-normal text-primary">account</em>.</>}>
+        Contribute recordings, stories and objects with your community's consent.
+      </AuthHeading>
+
+      <form onSubmit={onSubmit} className="space-y-6">
+        {error && <FormNotice tone="error">{error}</FormNotice>}
+        <fieldset disabled={loading} className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="name">Name</Label>
+            <Input id="name" autoComplete="name" maxLength={50} value={name} onChange={(e) => setName(e.target.value)} required placeholder="Your name" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">Password</Label>
+            <PasswordInput
+              id="password"
+              autoComplete="new-password"
+              aria-describedby="password-help"
+              aria-invalid={!!passwordError}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <p id="password-help" className={passwordError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+              {passwordError || (password ? "Password meets the requirements." : "At least 8 characters, with uppercase, lowercase and a special character.")}
             </p>
           </div>
+          <Button type="submit" className="w-full" size="lg" disabled={!!passwordError}>
+            {loading ? "Creating account…" : "Create account"}
+          </Button>
+          <p className="text-xs text-muted-foreground">By signing up you agree to the archive's consent-first community principles.</p>
+        </fieldset>
+      </form>
 
-          <form onSubmit={onSubmit} className="rounded-xl border bg-card/80 backdrop-blur p-6 space-y-5">
-            {error && (
-              <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
-                {error}
-              </div>
-            )}
-
-            <div className="grid gap-2">
-              <Label htmlFor="name">Name</Label>
-              <Input 
-                id="name" 
-                value={name} 
-                onChange={(e) => setName(e.target.value)} 
-                required 
-                placeholder="Your name"
-                disabled={loading}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input 
-                id="email" 
-                type="email" 
-                value={email} 
-                onChange={(e) => setEmail(e.target.value)} 
-                required 
-                placeholder="you@example.com"
-                disabled={loading}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setPassword(val);
-                    setPasswordError(validatePassword(val));
-                  }}
-                  required
-                  placeholder="••••••••"
-                  disabled={loading}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-5 w-5" />
-                  ) : (
-                    <Eye className="h-5 w-5" />
-                  )}
-                </button>
-              </div>
-              {passwordError && (
-                <p className="text-xs text-red-600">{passwordError}</p>
-              )}
-              {!passwordError && password && (
-                <p className="text-xs text-green-600">Password meets requirements</p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                At least 8 characters, include uppercase, lowercase, and a special character
-              </p>
-            </div>
-
-            <Button type="submit" className="w-full" disabled={loading || !!passwordError}>
-              {loading ? 'Creating account...' : 'Sign Up'}
-            </Button>
-
-            <p className="text-xs text-muted-foreground text-center">
-              By signing up, you agree to our consent-first community principles
-            </p>
-
-            <div className="text-center pt-2">
-              <button
-                type="button"
-                  onClick={() => navigate(`/login${authSearch}`)}
-                className="text-sm text-primary hover:underline"
-              >
-                Already have an account? Log in
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-      <Footer />
-    </div>
+      <p className="mt-8 border-t pt-6 text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link to={`/login${authSearch}`} className="link font-medium text-foreground">
+          Sign in
+        </Link>
+      </p>
+    </>
   );
 };
 

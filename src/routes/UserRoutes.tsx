@@ -7,7 +7,6 @@ import UserLayout from "@/layouts/UserLayout";
 import RequireAuth from "@/components/RequireAuth";
 import VersionHistory from "@/pages/user/VersionHistory";
 import MySubmissions from "@/pages/user/MySubmissions";
-import TestProfile from "@/pages/user/testProfile";
 
 
 export const UserRoutes = (
@@ -24,7 +23,6 @@ export const UserRoutes = (
     <Route path="upload" element={<Upload />} />
     <Route path="submissions" element={<MySubmissions />} />
     <Route path="profile/submissions/:id" element={<SubmissionDetail />} />
-    <Route path="tp" element={<TestProfile />} />
     <Route path="profile/submissions/:id/history" element={<VersionHistory/>} />
   </Route>
 );
