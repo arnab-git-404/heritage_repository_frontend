@@ -1,91 +1,4 @@
 import { getAdminToken } from "@/lib/adminAuth";
-
-
-  
-
-
-//   const navigate = useNavigate();
-//   const { toast } = useToast();
-
-//   const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-
-//   useEffect(() => {
-//     fetchSubmissions();
-//   }, [currentPage, itemsPerPage, searchTerm, culturalDomainFilter, countryFilter]);
-
-
-
-
-//       const data = await response.json();
-//       if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to fetch submissions");
-
-
-
-//       const data = await response.json();
-//       if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to approve submission");
-
-
-
-
-//       const data = await response.json();
-//       if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to reject submission");
-
-
-
-
-//     const isImage = type === "image" || /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-//     const isVideo = type === "video" || /\.(mp4|webm|mov)$/i.test(url);
-//     const isAudio = type === "audio" || /\.(mp3|wav|ogg)$/i.test(url);
-
-
-//     if (isVideo) {
-//       return <video src={url} controls className="w-full max-h-64 rounded-sm" />;
-//     }
-
-//     if (isAudio) {
-//       return <audio src={url} controls className="w-full" />;
-//     }
-
-
-
-              
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// export default PendingContent;
-
-
-
-
-
-
-
-
-
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -154,14 +67,12 @@ import {
   CheckCircle,
   XCircle,
   Calendar,
-  MapPin,
   Globe,
   Eye,
   Loader2,
   AlertCircle,
   Search,
   UserCircle,
-  Mail,
   MoreVertical,
   Filter,
   LayoutGrid,

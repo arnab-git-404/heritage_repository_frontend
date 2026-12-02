@@ -75,25 +75,3 @@ export async function authFetch(url: string, options: RequestInit = {}) {
     throw error;
   }
 }
-
-// Helper function for GET requests
-export async function get(url: string, options: RequestInit = {}) {
-  const response = await authFetch(url, { ...options, method: 'GET' });
-  return response.json();
-}
-
-// Helper function for POST requests
-export async function post(url: string, data: any, options: RequestInit = {}) {
-  const isFormData = data instanceof FormData;
-  const body = isFormData ? data : JSON.stringify(data);
-  
-  const response = await authFetch(url, {
-    ...options,
-    method: 'POST',
-    body,
-  });
-  
-  return response.json();
-}
-
-// Add other HTTP methods as needed (PUT, DELETE, etc.)

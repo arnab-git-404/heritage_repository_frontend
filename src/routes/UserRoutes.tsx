@@ -1,6 +1,6 @@
 import SubmissionDetail from "@/pages/user/SubmissionDetail";
 import Upload from "@/pages/user/Upload";
-import { Route, Routes } from "react-router-dom";
+import { Route } from "react-router-dom";
 import Dashboard from "@/pages/user/Dashboard";
 import Profile from "@/pages/user/Profile";
 import UserLayout from "@/layouts/UserLayout";

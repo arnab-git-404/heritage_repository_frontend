@@ -47,9 +47,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   FileText,
-  XCircle,
   Calendar,
-  MapPin,
   Globe,
   Eye,
   Download,
@@ -57,23 +55,16 @@ import {
   AlertCircle,
   Search,
   UserCircle,
-  Mail,
   Award,
   MoreVertical,
   CheckCircle2,
   Filter,
   TrendingUp,
-  Edit,
   Trash2,
 } from "lucide-react";
 
-
-
 const Approved = () => {
   const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [filteredSubmissions, setFilteredSubmissions] = useState<Submission[]>(
-    [],
-  );
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [culturalDomainFilter, setCulturalDomainFilter] = useState("all");
@@ -117,10 +108,6 @@ const Approved = () => {
     fetchSubmissions();
   }, [currentPage, itemsPerPage, searchTerm, culturalDomainFilter, countryFilter, sortBy]);
 
-
-
-
-
   const fetchSubmissions = async () => {
     setLoading(true);
     try {
@@ -152,16 +139,6 @@ const Approved = () => {
       setLoading(false);
     }
   };
-
-//   const filterAndSortSubmissions = () => {
-//     let filtered = [...submissions];
-
-
-
-
-
-//     setFilteredSubmissions(filtered);
-//   };
 
   const handleViewSubmission = (submission: Submission) => {
     setSelectedSubmission(submission);
@@ -635,7 +612,6 @@ const Approved = () => {
                   )}
                 </>
               )}
-
 
       {/* View Details Dialog */}
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>

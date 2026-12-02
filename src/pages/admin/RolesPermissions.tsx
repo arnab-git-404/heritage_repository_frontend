@@ -1,6 +1,6 @@
 import { getAdminToken } from "@/lib/adminAuth";
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

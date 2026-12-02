@@ -1,140 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-//   // Step 9: Ethics Acknowledgement
-//   const [ethicsAgreed, setEthicsAgreed] = useState(false);
-
-//   const [currentStep, setCurrentStep] = useState(1);
-//   const [submitting, setSubmitting] = useState(false);
-
-
-
-
-
-
-
-
-
-//   const dateOfRecording = `${recordingYear}-${recordingMonth}-${recordingDay}`;
-
-//   const handleSubmit = async (e: FormEvent) => {
-//     e.preventDefault();
-
-
-
-
-//   const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-
-
-
-
-//     setSubmitting(true);
-
-//     try {
-//       // Create FormData
-//       const formData = new FormData();
-
-
-
-//       if (dateOfRecording) formData.append("dateOfRecording", dateOfRecording);
-//       if (culturalSignificance)
-//         formData.append("culturalSignificance", culturalSignificance);
-
-
-
-
-
-//       // Step 8: Ethics Acknowledgement
-//       formData.append("ethicsAgreed", "true");
-
-
-
-
-
-
-
-
-
-
-//       const data = await response.json();
-
-
-
-
-
-     
-
-
-
-
-
-//   const prevStep = () => {
-//     if (currentStep > 1) setCurrentStep(currentStep - 1);
-//   };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// export default Upload;
-
-
-
-
-
-
-
-
-
 import { useState, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -173,13 +36,11 @@ import {
   AlertCircle,
   Loader2,
   MapPin,
-  Globe,
   FileCheck,
   Shield,
   Lock,
   CheckCircle,
   Info,
-  Calendar,
 } from "lucide-react";
 
 // ============================================

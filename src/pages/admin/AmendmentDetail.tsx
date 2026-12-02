@@ -15,24 +15,20 @@ import {
   User,
   AlertCircle,
   Eye,
-  Clock, Pencil
+  Clock
 } from 'lucide-react';
 
 export default function AmendmentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-//   const [amendment, setAmendment] = useState<any>(null);
-//   const [comparison, setComparison] = useState<any>(null);
 
   const [loading, setLoading] = useState(true);
   const [reviewNotes, setReviewNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-const [showViewModal, setShowViewModal] = useState(false);
 
 const [viewingAmendment, setViewingAmendment] = useState<any | null>(null);
 const [viewComparison, setViewComparison] = useState<any | null>(null);
-
 
   useEffect(() => {
     fetchAmendmentDetails();
@@ -184,9 +180,6 @@ const renderFieldValue = (value: any, type: string) => {
       setSubmitting(false);
     }
   };
-
-
-
 
   if (loading) {
     return (
@@ -352,11 +345,6 @@ const renderFieldValue = (value: any, type: string) => {
                       alert('Please provide a rejection reason');
                       return;
                     }
-                    // setSelectedAmendment(viewingAmendment);
-                    // setComparison(viewComparison);
-                    // setReviewAction('reject');
-                    setShowViewModal(false);
-                    // handleReview();
                     handleReview(false);
                   }}
                   disabled={submitting}
@@ -366,11 +354,6 @@ const renderFieldValue = (value: any, type: string) => {
                 </Button>
                 <Button
                   onClick={() => {
-                    // setSelectedAmendment(viewingAmendment);
-                    // setComparison(viewComparison);
-                    // setReviewAction('approve');
-                    // setShowViewModal(false);
-                    // handleReview();
                     handleReview(true);
                   }}
                   disabled={submitting}
@@ -408,7 +391,6 @@ const renderFieldValue = (value: any, type: string) => {
             </CardContent>
           </Card>
         )}
-
 
     </div>
   );

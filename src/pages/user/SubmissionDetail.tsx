@@ -35,9 +35,7 @@ import {
   XCircle,
   Clock,
   AlertTriangle,
-  User,
   Tag,
-  Languages,
   Info,
 } from "lucide-react";
 

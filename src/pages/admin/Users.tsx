@@ -48,7 +48,6 @@ import { User } from "@/types/User";
 import { useToast } from "@/hooks/use-toast";
 import {
   UserCircle,
-  Mail,
   Calendar,
   MapPin,
   Search,
@@ -62,7 +61,6 @@ import {
   Download,
   UserPlus,
 } from "lucide-react";
-
 
 const Users = () => {
   const [users, setUsers] = useState<User[]>([]);

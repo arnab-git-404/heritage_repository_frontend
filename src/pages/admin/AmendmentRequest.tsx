@@ -52,9 +52,6 @@ import {
 import type { AmendmentRequest} from '@/types/AmendmentRequest';
 import type { Comparison } from '@/types/Comparison';
 
-
-
-
 export default function AmendmentRequests() {
   const navigate = useNavigate();
   const [amendments, setAmendments] = useState<AmendmentRequest[]>([]);
@@ -73,8 +70,6 @@ export default function AmendmentRequests() {
 const [showViewModal, setShowViewModal] = useState(false);
 const [viewingAmendment, setViewingAmendment] = useState<AmendmentRequest | null>(null);
 const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
-
-
 
   useEffect(() => {
     fetchAmendments();
@@ -121,8 +116,6 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
       if (!res.ok) throw new Error('Failed to fetch amendment details');
 
       const data = await res.json();
-    //   setSelectedAmendment(data.amendment);
-    //   setComparison(data.comparison);
 
     setViewingAmendment(data.amendment);
     setViewComparison(data.comparison);
@@ -290,7 +283,6 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
       </div>
     );
   };
-
 
 // Add helper function for rendering field values
 const renderFieldValue = (value: any, type: string) => {
@@ -558,7 +550,6 @@ const renderFieldValue = (value: any, type: string) => {
         </>
       )}
 
-
 {/* ===== VIEW MODAL - Detailed Comparison ===== */}
 <Dialog open={showViewModal} onOpenChange={setShowViewModal}>
   <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
@@ -772,7 +763,6 @@ const renderFieldValue = (value: any, type: string) => {
     </DialogFooter>
   </DialogContent>
 </Dialog>
-
 
       {/* Review Dialog */}
       <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
