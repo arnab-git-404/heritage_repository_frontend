@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { FilePreview } from "@/components/FilePreview";
 import { cn } from "@/lib/utils";
+import { findByName, useMasterOptions } from "@/lib/masters";
 import {
   AlertCircle, Box, CheckCircle, Eye, EyeOff, FileCheck, FileText, Image as ImageIcon, Info, Lock,
   MapPin, Music, Shield, Upload as UploadIcon, Video,
@@ -17,20 +18,8 @@ import {
 
 // One form for creating a submission (pages/user/Upload) and amending one (EditSubmissionModal).
 
-export const COUNTRIES = ["New Zealand", "Australia", "United States of America", "Norway", "Sweden", "India"];
-
-const INDIAN_STATES = [
-  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
-  "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
-  "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana",
-  "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh",
-  "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
-];
-
-export const CULTURAL_DOMAINS = [
-  "Folk Song", "Folk Dance", "Folk Tale", "Ritual", "Material Culture", "Sacred Site", "Oral Narrative", "Other",
-];
-
+// Countries, states, villages, tribes, languages and cultural domains come from the admin-managed
+// master lists (lib/masters). The lists below are fixed by the backend schema.
 const CONSENT_TYPES = ["Individual Consent", "Collective / Community Consent", "Custodian Consent"];
 const PERMISSION_TYPES = ["Educational", "Research", "Cultural Display", "All the above"];
 const WARNING_OPTIONS = ["Sacred object", "Deceased person", "Ritual context", "Other"];
@@ -333,17 +322,37 @@ function OptionSelect({ value, onChange, placeholder, options, className }: {
   options: string[];
   className?: string;
 }) {
+  // A saved value missing from the list (e.g. later removed by an admin) stays selectable.
+  const all = value && !options.includes(value) ? [value, ...options] : options;
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent className={className}>
-        {options.map((option) => (
+      <SelectContent className={cn("max-h-72", className)}>
+        {all.map((option) => (
           <SelectItem key={option} value={option}>{option}</SelectItem>
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/** Free text with the master list offered as suggestions (new names are still allowed). */
+function SuggestInput({ id, value, onChange, placeholder, suggestions }: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  suggestions: { _id: string; name: string }[];
+}) {
+  return (
+    <>
+      <Input id={id} list={`${id}-options`} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" />
+      <datalist id={`${id}-options`}>
+        {suggestions.map((item) => <option key={item._id} value={item.name} />)}
+      </datalist>
+    </>
   );
 }
 
@@ -377,6 +386,16 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
   const text = (field: keyof SubmissionFormValues) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange({ [field]: e.target.value });
 
+  const countries = useMasterOptions("country");
+  const countryId = findByName(countries, v.country)?._id;
+  const states = useMasterOptions(countryId ? "state" : null, countryId);
+  const stateId = findByName(states, v.stateRegion)?._id;
+  const villages = useMasterOptions(stateId ? "village" : null, stateId);
+  const tribes = useMasterOptions("tribe");
+  const languages = useMasterOptions("language");
+  const domains = useMasterOptions("culturalDomain");
+  const names = (items: { name: string }[]) => items.map((item) => item.name);
+
   switch (step) {
     case 1:
       return (
@@ -384,29 +403,29 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <div className="grid md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Country <Required /></Label>
-              <OptionSelect value={v.country} onChange={(country) => onChange({ country, stateRegion: "" })} placeholder="Select country" options={COUNTRIES} />
+              <OptionSelect value={v.country} onChange={(country) => onChange({ country, stateRegion: "", village: "" })} placeholder="Select country" options={names(countries)} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="sf-stateRegion">State / Region <Required /></Label>
-              {v.country === "India" ? (
-                <OptionSelect value={v.stateRegion} onChange={(stateRegion) => onChange({ stateRegion })} placeholder="Select state" options={INDIAN_STATES} className="max-h-[300px]" />
+              {states.length > 0 ? (
+                <OptionSelect value={v.stateRegion} onChange={(stateRegion) => onChange({ stateRegion, village: "" })} placeholder="Select state / region" options={names(states)} />
               ) : (
                 <Input id="sf-stateRegion" value={v.stateRegion} onChange={text("stateRegion")} placeholder="Enter state/region" />
               )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="sf-tribe">Tribe / Community <Required /></Label>
-              <Input id="sf-tribe" value={v.tribe} onChange={text("tribe")} placeholder="Enter tribe/community name" />
+              <SuggestInput id="sf-tribe" value={v.tribe} onChange={(tribe) => onChange({ tribe })} placeholder="Choose or type a tribe/community" suggestions={tribes} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="sf-village">Village (Optional)</Label>
-              <Input id="sf-village" value={v.village} onChange={text("village")} placeholder="Enter village name" />
+              <SuggestInput id="sf-village" value={v.village} onChange={(village) => onChange({ village })} placeholder="Choose or type a village" suggestions={villages} />
             </div>
           </div>
           <Separator />
           <div className="space-y-2">
             <Label>Cultural Domain <Required /></Label>
-            <OptionSelect value={v.culturalDomain} onChange={(culturalDomain) => onChange({ culturalDomain })} placeholder="Select cultural domain" options={CULTURAL_DOMAINS} />
+            <OptionSelect value={v.culturalDomain} onChange={(culturalDomain) => onChange({ culturalDomain })} placeholder="Select cultural domain" options={names(domains)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="sf-title">Title of Material <Required /></Label>
@@ -468,7 +487,7 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           {v.contentFileType !== "image" && (
             <div className="space-y-2">
               <Label htmlFor="sf-language">Language / Dialect <Required /></Label>
-              <Input id="sf-language" value={v.language} onChange={text("language")} placeholder="e.g., Māori, Hindi, Marathi" />
+              <SuggestInput id="sf-language" value={v.language} onChange={(language) => onChange({ language })} placeholder="Choose or type a language, e.g. Nagamese" suggestions={languages} />
             </div>
           )}
           <Alert>

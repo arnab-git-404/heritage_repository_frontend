@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { Submission } from "@/types/Submission";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Calendar, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, RotateCcw, Trash2, XCircle } from "lucide-react";
 import {
-  ActionButtons, ActionDialog, MetaLine, RowAction, SubmissionCard, SubmissionGrid, SubmissionListPage,
-  SubmissionTable, SubmissionViewDialog, useAdminSubmissions,
+  ActionButtons, ActionDialog, RowAction, SubmissionCard, SubmissionGrid, SubmissionListPage,
+  SubmissionTable, SubmissionViewDialog, shortDate, useAdminSubmissions,
 } from "@/components/admin/SubmissionReview";
 
 const reviewedOn = (s: Submission) => new Date(s.reviewedAt || s.updatedAt);
@@ -56,25 +56,16 @@ const Rejected = () => {
                 <SubmissionCard
                   key={s._id}
                   submission={s}
-                  className="border-destructive/30"
-                  badge={<Badge variant="destructive"><XCircle className="h-3 w-3 mr-1" />Rejected</Badge>}
-                  meta={
-                    <>
-                      <MetaLine icon={Calendar}>Rejected: {reviewedOn(s).toLocaleDateString()}</MetaLine>
-                      {s.reviewedBy && <div className="text-xs text-muted-foreground">By: {s.reviewedBy.name}</div>}
-                    </>
-                  }
+                  date={`Rejected ${shortDate(reviewedOn(s).toISOString())}`}
                   onView={() => open(s, "view")}
                   menu={actions(s)}
                   top={
-                    <Alert variant="destructive" className="border-destructive/30">
-                      <AlertTriangle className="h-4 w-4" />
-                      <AlertTitle>Rejection Reason</AlertTitle>
-                      <AlertDescription className="text-sm">{reason(s)}</AlertDescription>
-                    </Alert>
+                    <p className="line-clamp-2 border-l-2 border-destructive pl-3 text-sm text-muted-foreground" title={reason(s)}>
+                      {reason(s)}
+                    </p>
                   }
                   footer={
-                    <div className="flex gap-2 pt-2 border-t">
+                    <div className="flex gap-2">
                       <ActionButtons actions={actions(s)} disabled={list.acting} />
                     </div>
                   }

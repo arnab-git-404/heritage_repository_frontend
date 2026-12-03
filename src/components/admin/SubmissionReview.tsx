@@ -2,15 +2,15 @@ import { ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
-  CheckCircle2, Eye, FileCheck, Filter, Globe, LayoutGrid, Loader2, MoreVertical, Search, Shield,
-  Table as TableIcon, UserCircle,
+  Box, CheckCircle2, Eye, FileCheck, FileText, Filter, Globe, LayoutGrid, Loader2, MoreHorizontal, Music, Play,
+  Search, Shield, Table as TableIcon, UserCircle,
 } from "lucide-react";
 import { adminFetch } from "@/lib/adminAuth";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import type { Submission } from "@/types/Submission";
 import { FilePreview } from "@/components/FilePreview";
-import { COUNTRIES, CULTURAL_DOMAINS } from "@/components/submission/SubmissionFields";
+import { useMasterOptions } from "@/lib/masters";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious,
@@ -124,12 +124,45 @@ function SubmitterAvatar({ user, size }: { user?: Submission["userId"]; size: "s
   );
 }
 
-export function MetaLine({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+export const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+const TIER_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
+  public: "success",
+  restricted: "warning",
+  "confidential/sacred": "destructive",
+};
+
+export function TierBadge({ tier }: { tier?: string }) {
+  if (!tier) return null;
+  return <Badge variant={TIER_VARIANT[tier.toLowerCase()] ?? "outline"}>{tier}</Badge>;
+}
+
+const placeLine = (s: Submission) => [s.tribe, s.village, s.stateRegion, s.country].filter(Boolean).join(" · ");
+
+function MediaThumb({ url, type }: { url?: string; type: string }) {
+  if (url && type === "image") {
+    return <img src={url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />;
+  }
+  if (url && type === "video") {
+    return (
+      <>
+        {/* #t= asks the browser for an early frame to use as the poster. */}
+        <video src={`${url}#t=0.5`} preload="metadata" muted playsInline className="h-full w-full object-cover" />
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white">
+            <Play className="h-5 w-5 translate-x-px" aria-hidden="true" />
+          </span>
+        </span>
+      </>
+    );
+  }
+  const Icon = { audio: Music, "3d": Box }[type] ?? FileText;
   return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Icon className="h-3 w-3" />
-      <span>{children}</span>
-    </div>
+    <span className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
+      <Icon className="h-8 w-8" aria-hidden="true" />
+      <span className="eyebrow">{type}</span>
+    </span>
   );
 }
 
@@ -155,10 +188,13 @@ export function ActionButtons({ actions, disabled, iconOnly }: { actions: RowAct
   );
 }
 
-export function SubmissionCard({ submission: s, badge, meta, onView, menu, top, footer, className }: {
+/** Gallery card: media thumbnail, title, place, domain and tier, submitter and date. */
+export function SubmissionCard({ submission: s, badge, date, onView, menu, top, footer, className }: {
   submission: Submission;
-  badge: ReactNode;
-  meta: ReactNode;
+  /** Status chip shown over the thumbnail. */
+  badge?: ReactNode;
+  /** e.g. "Approved 26 Jan 2026". */
+  date: string;
   onView: () => void;
   menu: RowAction[];
   top?: ReactNode;
@@ -166,89 +202,66 @@ export function SubmissionCard({ submission: s, badge, meta, onView, menu, top, 
   className?: string;
 }) {
   return (
-    <Card className={cn("overflow-hidden", className)}>
-      <CardHeader>
-        <div className="flex items-start justify-between">
-          <div className="flex-1">
-            <CardTitle className="text-lg mb-2">{s.title}</CardTitle>
-            <CardDescription className="space-y-2">
-              <div className="flex items-center gap-2 text-sm">
-                <SubmitterAvatar user={s.userId} size="sm" />
-                <span className="font-medium">{s.userId?.name || "Unknown User"}</span>
-                {s.userId?.role && <Badge variant="outline" className="text-xs">{s.userId.role}</Badge>}
-              </div>
-              {meta}
-            </CardDescription>
+    <Card className={cn("group flex flex-col overflow-hidden transition-colors hover:border-foreground/30", className)}>
+      <button
+        type="button"
+        onClick={onView}
+        aria-label={`View details of ${s.title}`}
+        className="relative block aspect-[16/10] w-full overflow-hidden border-b bg-muted"
+      >
+        <MediaThumb url={s.contentUrl} type={s.contentFileType} />
+        {badge && <span className="absolute left-3 top-3">{badge}</span>}
+      </button>
+
+      <div className="flex flex-1 flex-col gap-3 p-5">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 font-display text-lg font-medium leading-snug">
+              <button type="button" onClick={onView} className="text-left hover:text-primary">{s.title}</button>
+            </h3>
+            <p className="mt-1 line-clamp-1 text-sm text-muted-foreground" title={placeLine(s)}>{placeLine(s)}</p>
           </div>
-          <div className="flex items-start gap-2">
-            {badge}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Actions">
-                  <MoreVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onView}>
-                  <Eye className="h-4 w-4 mr-2" />
-                  View Details
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="-mr-2 -mt-1 shrink-0" aria-label={`Actions for ${s.title}`}>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onView}>
+                <Eye className="mr-2 h-4 w-4" />
+                View details
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {menu.map(({ label, icon: Icon, onClick, variant }) => (
+                <DropdownMenuItem
+                  key={label}
+                  onClick={onClick}
+                  className={variant === "destructive" ? "text-destructive focus:text-destructive" : undefined}
+                >
+                  <Icon className="mr-2 h-4 w-4" />
+                  {label}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {menu.map(({ label, icon: Icon, onClick, variant }) => (
-                  <DropdownMenuItem key={label} onClick={onClick} className={variant === "destructive" ? "text-destructive" : undefined}>
-                    <Icon className="h-4 w-4 mr-2" />
-                    {label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        {top}
-        <div className="space-y-2">
-          <h4 className="text-sm font-semibold flex items-center gap-2">
-            <Globe className="h-4 w-4" />
-            Location & Domain
-          </h4>
-          <div className="flex flex-wrap gap-2">
-            {[s.country, s.stateRegion, s.tribe, s.village].filter(Boolean).map((value, i) => (
-              <Badge key={i} variant="outline">{value}</Badge>
-            ))}
-            <Badge className="bg-primary/10 text-primary hover:bg-primary/15">{s.culturalDomain}</Badge>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <h4 className="text-sm font-semibold">Description</h4>
-          <p className="text-sm text-muted-foreground line-clamp-2">{s.description}</p>
-        </div>
-
-        {s.keywords?.length > 0 && (
-          <div className="space-y-2">
-            <h4 className="text-sm font-semibold">Keywords</h4>
-            <div className="flex flex-wrap gap-2">
-              {s.keywords.slice(0, 5).map((keyword) => (
-                <Badge key={keyword} variant="secondary" className="text-xs">{keyword}</Badge>
               ))}
-              {s.keywords.length > 5 && (
-                <Badge variant="secondary" className="text-xs">+{s.keywords.length - 5} more</Badge>
-              )}
-            </div>
-          </div>
-        )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
-        <div className="space-y-2">
-          <h4 className="text-sm font-semibold">Content Preview ({s.contentFileType})</h4>
-          <FilePreview url={s.contentUrl} type={s.contentFileType} title="Content" />
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant="outline">{s.culturalDomain}</Badge>
+          <TierBadge tier={s.accessTier} />
+        </div>
+
+        {top}
+
+        <div className="mt-auto flex items-center gap-2 border-t pt-3 text-sm">
+          <SubmitterAvatar user={s.userId} size="sm" />
+          <span className="min-w-0 flex-1 truncate">{s.userId?.name || "Unknown user"}</span>
+          <span className="shrink-0 text-muted-foreground">{date}</span>
         </div>
 
         {footer}
-      </CardContent>
+      </div>
     </Card>
   );
 }
@@ -361,7 +374,7 @@ function ListPagination({ list }: { list: SubmissionList }) {
 }
 
 /** Page header, filters, loading/empty states and pagination around a submission list. */
-export function SubmissionListPage({ list, eyebrow, title, summary, stats, extraFilters, pageSizes = [12, 24, 48], viewToggle, emptyIcon: EmptyIcon, emptyText, children }: {
+export function SubmissionListPage({ list, eyebrow, title, summary, stats, extraFilters, pageSizes = [12, 24, 48], viewToggle, defaultView = "table", emptyIcon: EmptyIcon, emptyText, children }: {
   list: SubmissionList;
   eyebrow: string;
   title: string;
@@ -370,12 +383,15 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
   extraFilters?: ReactNode;
   pageSizes?: number[];
   viewToggle?: boolean;
+  defaultView?: "table" | "grid";
   emptyIcon: LucideIcon;
   emptyText: string;
   children: (view: "table" | "grid") => ReactNode;
 }) {
-  const [view, setView] = useState<"table" | "grid">(viewToggle ? "table" : "grid");
+  const [view, setView] = useState<"table" | "grid">(viewToggle ? defaultView : "grid");
   const { filters, setFilter } = list;
+  const domains = useMasterOptions("culturalDomain");
+  const countries = useMasterOptions("country");
 
   return (
     <div className="space-y-6">
@@ -406,7 +422,7 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Domains</SelectItem>
-            {CULTURAL_DOMAINS.map((domain) => <SelectItem key={domain} value={domain}>{domain}</SelectItem>)}
+            {domains.map(({ _id, name }) => <SelectItem key={_id} value={name}>{name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filters.country} onValueChange={(country) => setFilter({ country })}>
@@ -416,7 +432,7 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Countries</SelectItem>
-            {COUNTRIES.map((country) => <SelectItem key={country} value={country}>{country}</SelectItem>)}
+            {countries.map(({ _id, name }) => <SelectItem key={_id} value={name}>{name}</SelectItem>)}
           </SelectContent>
         </Select>
         {extraFilters}

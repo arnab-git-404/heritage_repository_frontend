@@ -24,6 +24,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { authFetch } from "@/lib/api";
+import { useMasterOptions } from "@/lib/masters";
 import {
   User,
   Mail,
@@ -54,14 +55,6 @@ interface UserProfile {
   createdAt?: string;
 }
 
-const COUNTRIES = [
-  "New Zealand",
-  "Australia",
-  "United States of America",
-  "Norway",
-  "Sweden",
-  "India",
-];
 
 const ROLE_TYPES = [
   {
@@ -85,6 +78,7 @@ const ROLE_TYPES = [
 const Profile = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const countries = useMasterOptions("country");
   const { isAuthenticated, logout: ctxLogout } = useAuth();
 
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -468,11 +462,13 @@ const Profile = () => {
                           <SelectValue placeholder="Select country" />
                         </SelectTrigger>
                         <SelectContent>
-                          {COUNTRIES.map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {c}
-                            </SelectItem>
-                          ))}
+                          {[editCountry, ...countries.map((c) => c.name).filter((name) => name !== editCountry)]
+                            .filter(Boolean)
+                            .map((name) => (
+                              <SelectItem key={name} value={name}>
+                                {name}
+                              </SelectItem>
+                            ))}
                         </SelectContent>
                       </Select>
                     ) : (

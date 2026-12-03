@@ -5,10 +5,10 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertTriangle, Calendar, CheckCircle, CheckCircle2, FileText, Shield, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, CheckCircle2, FileText, Shield, XCircle } from "lucide-react";
 import {
-  ActionButtons, ActionDialog, MetaLine, RowAction, SubmissionCard, SubmissionGrid, SubmissionListPage,
-  SubmissionTable, SubmissionViewDialog, useAdminSubmissions,
+  ActionButtons, ActionDialog, RowAction, SubmissionCard, SubmissionGrid, SubmissionListPage,
+  SubmissionTable, SubmissionViewDialog, shortDate, useAdminSubmissions,
 } from "@/components/admin/SubmissionReview";
 
 const CHECKLIST = [
@@ -67,18 +67,17 @@ const Pending = () => {
                 <SubmissionCard
                   key={s._id}
                   submission={s}
-                  badge={pendingBadge("Pending")}
-                  meta={<MetaLine icon={Calendar}>Submitted: {new Date(s.createdAt).toLocaleDateString()}</MetaLine>}
+                  date={`Submitted ${shortDate(s.createdAt)}`}
                   onView={() => open(s, "view")}
                   menu={actions(s)}
                   top={
-                    <div className="flex items-center gap-2 p-2 bg-muted rounded-sm">
-                      <Shield className="h-4 w-4 text-primary" />
-                      <span className="text-xs font-medium text-foreground">Consent: {s.consent?.consentType}</span>
-                    </div>
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Shield className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="truncate">{s.consent?.consentType || "No consent type"}</span>
+                    </p>
                   }
                   footer={
-                    <div className="flex gap-2 pt-2 border-t">
+                    <div className="flex gap-2">
                       <ActionButtons actions={actions(s)} disabled={list.acting} />
                     </div>
                   }

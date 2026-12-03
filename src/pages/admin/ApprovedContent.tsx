@@ -1,41 +1,72 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Submission } from "@/types/Submission";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { LucideIcon } from "lucide-react";
-import { Award, Calendar, CheckCircle2, Download, Eye, Trash2, TrendingUp } from "lucide-react";
+import { CheckCircle2, Download, Eye, Trash2 } from "lucide-react";
+import { adminFetch } from "@/lib/adminAuth";
 import {
-  ActionDialog, MetaLine, RowAction, SubmissionCard, SubmissionGrid, SubmissionListPage, SubmissionViewDialog,
-  useAdminSubmissions,
+  ActionDialog, RowAction, SubmissionCard, SubmissionGrid, SubmissionListPage, SubmissionTable, SubmissionViewDialog,
+  TierBadge, shortDate, useAdminSubmissions,
 } from "@/components/admin/SubmissionReview";
 
 type SortBy = "recent" | "views" | "downloads";
 
-const approvedBadge = (
-  <Badge variant="default" className="bg-tier-public/10 text-tier-public hover:bg-tier-public/15">
-    <CheckCircle2 className="h-3 w-3 mr-1" />
-    Approved
-  </Badge>
-);
+const approvedOn = (s: Submission) => shortDate(s.reviewedAt || s.updatedAt);
+const number = new Intl.NumberFormat();
 
-function StatCard({ title, value, icon: Icon, iconClass }: { title: string; value: number; icon: LucideIcon; iconClass: string }) {
+/** Archive-wide totals from /api/admin/stats, independent of the filters on this page. */
+function useArchiveTotals() {
+  const [totals, setTotals] = useState<{ approved: number; views: number; downloads: number } | null>(null);
+  useEffect(() => {
+    adminFetch("/api/admin/stats")
+      .then(({ stats }) =>
+        setTotals({ approved: stats.approvedSubmissions || 0, views: stats.totalViews || 0, downloads: stats.totalDownloads || 0 }),
+      )
+      .catch(() => setTotals(null));
+  }, []);
+  return totals;
+}
+
+function StatStrip({ totals }: { totals: ReturnType<typeof useArchiveTotals> }) {
+  const cells = [
+    { label: "Published items", value: totals?.approved },
+    { label: "Total views", value: totals?.views },
+    { label: "Total downloads", value: totals?.downloads },
+    { label: "Views per item", value: totals && (totals.approved ? Math.round(totals.views / totals.approved) : 0) },
+  ];
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className={`h-4 w-4 ${iconClass}`} />
-      </CardHeader>
-      <CardContent>
-        <div className="font-display text-4xl font-medium tabular-nums">{value}</div>
-      </CardContent>
-    </Card>
+    <dl className="grid grid-cols-2 overflow-hidden rounded-sm border bg-card lg:grid-cols-4">
+      {cells.map(({ label, value }, i) => (
+        <div key={label} className={`px-6 py-5 ${i % 2 ? "border-l" : ""} ${i >= 2 ? "border-t lg:border-t-0" : ""} ${i === 2 ? "lg:border-l" : ""}`}>
+          <dt className="eyebrow">{label}</dt>
+          <dd className="mt-2 font-display text-3xl font-medium tabular-nums">{value === undefined || value === null ? "—" : number.format(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Counters({ s }: { s: Submission }) {
+  return (
+    <span className="inline-flex items-center gap-4 text-sm text-muted-foreground tabular-nums">
+      <span className="inline-flex items-center gap-1.5" title="Views">
+        <Eye className="h-4 w-4" aria-hidden="true" />
+        {number.format(s.views || 0)}
+        <span className="sr-only">views</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5" title="Downloads">
+        <Download className="h-4 w-4" aria-hidden="true" />
+        {number.format(s.downloads || 0)}
+        <span className="sr-only">downloads</span>
+      </span>
+    </span>
   );
 }
 
 const Approved = () => {
   const [sortBy, setSortBy] = useState<SortBy>("recent");
   const list = useAdminSubmissions("approved", sortBy);
+  const totals = useArchiveTotals();
   const [selected, setSelected] = useState<Submission | null>(null);
   const [dialog, setDialog] = useState<"view" | "delete" | null>(null);
 
@@ -44,15 +75,15 @@ const Approved = () => {
     setDialog(next);
   };
   const download = (s: Submission): RowAction => ({
-    label: "Download Content",
+    label: "Download content",
     icon: Download,
     variant: "outline",
     onClick: () => window.open(s.contentUrl, "_blank", "noopener,noreferrer"),
   });
-
-  // Page-level figures: they cover the submissions on the current page only.
-  const views = list.submissions.reduce((sum, s) => sum + (s.views || 0), 0);
-  const downloads = list.submissions.reduce((sum, s) => sum + (s.downloads || 0), 0);
+  const actions = (s: Submission): RowAction[] => [
+    download(s),
+    { label: "Delete", icon: Trash2, variant: "destructive", onClick: () => open(s, "delete") },
+  ];
 
   return (
     <>
@@ -62,21 +93,11 @@ const Approved = () => {
         title="Approved Content"
         summary={`${list.total} approved submission${list.total !== 1 ? "s" : ""}`}
         pageSizes={[12, 24, 48, 96]}
+        viewToggle
+        defaultView="grid"
         emptyIcon={CheckCircle2}
         emptyText="No approved submissions found"
-        stats={
-          <div className="grid gap-4 md:grid-cols-4">
-            <StatCard title="Total Approved" value={list.total} icon={CheckCircle2} iconClass="text-tier-public" />
-            <StatCard title="Total Views" value={views} icon={Eye} iconClass="text-primary" />
-            <StatCard title="Total Downloads" value={downloads} icon={Download} iconClass="text-primary" />
-            <StatCard
-              title="Avg. Views/Item"
-              value={list.submissions.length ? Math.round(views / list.submissions.length) : 0}
-              icon={TrendingUp}
-              iconClass="text-tier-restricted"
-            />
-          </div>
-        }
+        stats={<StatStrip totals={totals} />}
         extraFilters={
           <Select
             value={sortBy}
@@ -85,48 +106,46 @@ const Approved = () => {
               list.setPage(1);
             }}
           >
-            <SelectTrigger className="w-full sm:w-48">
+            <SelectTrigger className="w-full sm:w-48" aria-label="Sort by">
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="recent">Most Recent</SelectItem>
-              <SelectItem value="views">Most Viewed</SelectItem>
-              <SelectItem value="downloads">Most Downloaded</SelectItem>
+              <SelectItem value="recent">Most recent</SelectItem>
+              <SelectItem value="views">Most viewed</SelectItem>
+              <SelectItem value="downloads">Most downloaded</SelectItem>
             </SelectContent>
           </Select>
         }
       >
-        {() => (
-          <SubmissionGrid>
-            {list.submissions.map((s) => (
-              <SubmissionCard
-                key={s._id}
-                submission={s}
-                badge={approvedBadge}
-                meta={
-                  <>
-                    <MetaLine icon={Calendar}>Approved: {new Date(s.reviewedAt || s.updatedAt).toLocaleDateString()}</MetaLine>
-                    {s.reviewedBy && <MetaLine icon={Award}>By: {s.reviewedBy.name}</MetaLine>}
-                  </>
-                }
-                onView={() => open(s, "view")}
-                menu={[download(s), { label: "Delete", icon: Trash2, variant: "destructive", onClick: () => open(s, "delete") }]}
-                footer={
-                  <div className="flex gap-4 pt-2 border-t text-sm text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Eye className="h-4 w-4" />
-                      <span>{s.views || 0} views</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Download className="h-4 w-4" />
-                      <span>{s.downloads || 0} downloads</span>
-                    </div>
-                  </div>
-                }
-              />
-            ))}
-          </SubmissionGrid>
-        )}
+        {(view) =>
+          view === "grid" ? (
+            <SubmissionGrid>
+              {list.submissions.map((s) => (
+                <SubmissionCard
+                  key={s._id}
+                  submission={s}
+                  date={approvedOn(s)}
+                  onView={() => open(s, "view")}
+                  menu={actions(s)}
+                  footer={<Counters s={s} />}
+                />
+              ))}
+            </SubmissionGrid>
+          ) : (
+            <SubmissionTable
+              submissions={list.submissions}
+              onView={(s) => open(s, "view")}
+              actions={actions}
+              disabled={list.acting}
+              columns={[
+                { head: "Domain", cell: (s) => <Badge variant="outline">{s.culturalDomain}</Badge> },
+                { head: "Access", cell: (s) => <TierBadge tier={s.accessTier} /> },
+                { head: "Approved", cell: (s) => <span className="whitespace-nowrap text-sm text-muted-foreground">{approvedOn(s)}</span> },
+                { head: "Reach", cell: (s) => <Counters s={s} /> },
+              ]}
+            />
+          )
+        }
       </SubmissionListPage>
 
       <SubmissionViewDialog
@@ -134,15 +153,15 @@ const Approved = () => {
         open={dialog === "view"}
         onOpenChange={(isOpen) => !isOpen && setDialog(null)}
         title="Submission Details"
-        badge={approvedBadge}
+        badge={<Badge variant="success">Approved</Badge>}
         bottom={
           selected?.reviewedBy && (
-            <div className="p-4 bg-tier-public/5 rounded-sm">
-              <h4 className="text-sm font-semibold mb-2">Review Information</h4>
-              <div className="space-y-1 text-sm">
-                <p>Reviewed by: {selected.reviewedBy.name}</p>
-                <p>Email: {selected.reviewedBy.email}</p>
-                <p>Date: {new Date(selected.reviewedAt || selected.updatedAt).toLocaleString()}</p>
+            <div className="rounded-sm border bg-muted/40 p-4">
+              <h4 className="mb-2 text-sm font-semibold">Review information</h4>
+              <div className="space-y-1 text-sm text-muted-foreground">
+                <p>Reviewed by {selected.reviewedBy.name} ({selected.reviewedBy.email})</p>
+                <p>{new Date(selected.reviewedAt || selected.updatedAt).toLocaleString()}</p>
+                <Counters s={selected} />
               </div>
             </div>
           )
@@ -153,9 +172,9 @@ const Approved = () => {
       <ActionDialog
         open={dialog === "delete"}
         onClose={() => setDialog(null)}
-        title="Delete Approved Submission"
-        description="Are you sure you want to delete this approved submission? This action cannot be undone."
-        confirmLabel="Delete Submission"
+        title="Delete approved submission"
+        description="It will be removed from the public archive. This action cannot be undone."
+        confirmLabel="Delete submission"
         variant="destructive"
         busyLabel="Deleting..."
         busy={list.acting}
@@ -166,9 +185,9 @@ const Approved = () => {
         }}
       >
         {selected && (
-          <div className="py-4">
+          <div className="py-2">
             <p className="text-sm"><span className="font-semibold">Title:</span> {selected.title}</p>
-            <p className="text-sm text-muted-foreground">{selected.description}</p>
+            <p className="line-clamp-3 text-sm text-muted-foreground">{selected.description}</p>
           </div>
         )}
       </ActionDialog>
