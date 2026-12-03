@@ -5,7 +5,7 @@ import {
   CheckCircle2, Eye, FileCheck, Filter, Globe, LayoutGrid, Loader2, MoreVertical, Search, Shield,
   Table as TableIcon, UserCircle,
 } from "lucide-react";
-import { getAdminToken } from "@/lib/adminAuth";
+import { adminFetch } from "@/lib/adminAuth";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import type { Submission } from "@/types/Submission";
@@ -29,25 +29,11 @@ import {
 
 // Shared pieces of the admin Pending / Rejected / Approved review pages.
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
 export interface RowAction {
   label: string;
   icon: LucideIcon;
   onClick: () => void;
   variant?: "default" | "outline" | "destructive";
-}
-
-async function adminRequest(path: string, init: RequestInit = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${getAdminToken()}`, "Content-Type": "application/json" },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw Object.assign(new Error(data?.errors?.[0]?.msg || "Request failed"), { status: response.status });
-  }
-  return data;
 }
 
 /** Paged, filtered list of submissions in one status, plus a helper for actions that change it. */
@@ -75,7 +61,7 @@ export function useAdminSubmissions(status: Submission["status"], sortBy?: strin
         country: filters.country === "all" ? "" : filters.country,
       });
       if (sortBy) params.set("sortBy", sortBy);
-      const data = await adminRequest(`/api/admin/submissions?${params}`);
+      const data = await adminFetch(`/api/admin/submissions?${params}`);
       setSubmissions(data.submissions || []);
       setTotal(data.pagination?.total || 0);
       setTotalPages(data.pagination?.pages || 1);
@@ -99,7 +85,7 @@ export function useAdminSubmissions(status: Submission["status"], sortBy?: strin
   const act = async (path: string, init: RequestInit, success: string) => {
     setActing(true);
     try {
-      await adminRequest(path, init);
+      await adminFetch(path, init);
       toast({ title: "Success", description: success });
       load();
       return true;

@@ -15,10 +15,12 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ['"Cormorant Garamond"', "Georgia", "serif"],
-        heading: ['"Cormorant Garamond"', "Georgia", "serif"],
-        body: ["Manrope", "system-ui", "sans-serif"],
-        sans: ["Manrope", "system-ui", "sans-serif"],
+        display: ['"EB Garamond"', "Georgia", "serif"],
+        heading: ['"EB Garamond"', "Georgia", "serif"],
+        body: ['"EB Garamond"', "Georgia", "serif"],
+        sans: ['"EB Garamond"', "Georgia", "serif"],
+        // Small spaced-capital labels only (.eyebrow); Garamond capitals blur at that size.
+        label: ["Manrope", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",

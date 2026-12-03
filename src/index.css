@@ -98,12 +98,21 @@
 
   body {
     @apply bg-background font-body text-foreground antialiased;
-    font-feature-settings: "kern", "liga";
+    /* Lining figures keep numbers in tables and stats level with capitals. */
+    font-feature-settings: "kern", "liga", "lnum";
+    /* Garamond's small x-height reads a size smaller than the sans the type scale was set for;
+       this enlarges running text to match without touching every text-* class. */
+    font-size-adjust: 0.46;
   }
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-display;
     text-wrap: balance;
+  }
+
+  /* Display sizes, labels and code keep their natural metrics. */
+  h1, h2, h3, h4, h5, h6, .font-display, .font-mono, .eyebrow {
+    font-size-adjust: none;
   }
 
   ::selection {
@@ -114,7 +123,7 @@
 @layer components {
   /* Small catalogue label: section numbers, metadata, captions. */
   .eyebrow {
-    @apply font-body text-[0.68rem] font-semibold uppercase leading-snug tracking-[0.22em] text-muted-foreground;
+    @apply font-label text-[0.68rem] font-semibold uppercase leading-snug tracking-[0.22em] text-muted-foreground;
   }
 
   /* Text link with a calm underline that strengthens on hover. */

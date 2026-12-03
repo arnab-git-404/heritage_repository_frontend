@@ -4,16 +4,23 @@ import {
   Activity,
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
   FilePen,
   Inbox,
+  Languages,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   Settings,
+  Shapes,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
+  UsersRound,
   XCircle,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useToast } from "@/hooks/use-toast";
@@ -46,11 +53,83 @@ const sections = [
   {
     label: "System",
     items: [
+      {
+        title: "Master & Configuration",
+        href: "/admin/masters",
+        icon: SlidersHorizontal,
+        children: [
+          { title: "Places", href: "/admin/masters/places", icon: MapPin },
+          { title: "Tribes / Communities", href: "/admin/masters/tribes", icon: UsersRound },
+          { title: "Languages", href: "/admin/masters/languages", icon: Languages },
+          { title: "Cultural domains", href: "/admin/masters/cultural-domains", icon: Shapes },
+        ],
+      },
       { title: "Activity logs", href: "/admin/activity-logs", icon: Activity },
       { title: "Settings", href: "/admin/settings", icon: Settings },
     ],
   },
 ];
+
+type NavLeaf = { title: string; href: string; icon: LucideIcon };
+
+/** A collapsible parent item whose sub-pages share the parent's URL prefix. */
+function NavGroup({ title, href, icon: Icon, children }: NavLeaf & { children: NavLeaf[] }) {
+  const { pathname } = useLocation();
+  const active = pathname.startsWith(href);
+  const [open, setOpen] = useState(active);
+
+  useEffect(() => {
+    if (active) setOpen(true);
+  }, [active]);
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className={cn(
+          "flex w-full items-center gap-3 border-l-2 border-transparent px-3 py-2 text-left text-[0.92rem] transition-colors hover:bg-white/[0.04] hover:text-sidebar-foreground",
+          active ? "text-sidebar-foreground" : "text-sidebar-foreground/65",
+        )}
+      >
+        <Icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
+        <span className="flex-1">{title}</span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform", !open && "-rotate-90")} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="ml-5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+          {children.map(({ title: childTitle, href: childHref, icon: ChildIcon }) => (
+            <li key={childHref}>
+              <NavLink
+                to={childHref}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-2.5 px-2 py-1.5 text-[0.88rem] transition-colors",
+                    isActive
+                      ? "bg-white/[0.06] text-sidebar-foreground"
+                      : "text-sidebar-foreground/60 hover:bg-white/[0.04] hover:text-sidebar-foreground",
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={cn("h-1.5 w-1.5 shrink-0 rounded-full", isActive ? "bg-primary" : "bg-sidebar-foreground/30")}
+                    />
+                    <ChildIcon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
+                    <span>{childTitle}</span>
+                  </>
+                )}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
 
 export default function AdminLayout() {
   const navigate = useNavigate();
@@ -107,6 +186,7 @@ export default function AdminLayout() {
             <p className="eyebrow mb-2 px-3 text-sidebar-foreground/40">{section.label}</p>
             <ul className="space-y-0.5">
               {section.items.map((item) => {
+                if ("children" in item) return <NavGroup key={item.href} {...item} />;
                 const Icon = item.icon;
                 const count = "count" in item && item.count ? stats?.[item.count] : 0;
                 return (
