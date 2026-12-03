@@ -13,7 +13,16 @@ import AdminLogin from "@/pages/admin/AdminLogin";
 import Settings from "@/pages/admin/Settings";
 import ActivityLogs from "@/pages/admin/ActivityLogs";
 import RolesPermissions from "@/pages/admin/RolesPermissions";
-import { PlacesMaster, SimpleMaster } from "@/pages/admin/MasterConfiguration";
+import { MasterPage, MasterType } from "@/pages/admin/MasterConfiguration";
+
+const MASTER_ROUTES: [string, MasterType][] = [
+  ["countries", "country"],
+  ["states", "state"],
+  ["villages", "village"],
+  ["tribes", "tribe"],
+  ["languages", "language"],
+  ["cultural-domains", "culturalDomain"],
+];
 
 export const AdminRoutes = (
   <>
@@ -38,20 +47,11 @@ export const AdminRoutes = (
       <Route path="settings" element={<Settings />} />
       <Route path="activity-logs" element={<ActivityLogs />} />
       <Route path="roles" element={<RolesPermissions />} />
-      <Route path="masters" element={<Navigate to="/admin/masters/places" replace />} />
-      <Route path="masters/places" element={<PlacesMaster />} />
-      <Route
-        path="masters/tribes"
-        element={<SimpleMaster type="tribe" title="Tribes / Communities" description="The communities a contribution can belong to." />}
-      />
-      <Route
-        path="masters/languages"
-        element={<SimpleMaster type="language" title="Languages" description="Languages and dialects used in recorded material." />}
-      />
-      <Route
-        path="masters/cultural-domains"
-        element={<SimpleMaster type="culturalDomain" title="Cultural domains" description="Categories such as folk song, ritual or oral narrative." />}
-      />
+      <Route path="masters" element={<Navigate to="/admin/masters/countries" replace />} />
+      {MASTER_ROUTES.map(([path, type]) => (
+        // The key resets page state when moving between master pages.
+        <Route key={path} path={`masters/${path}`} element={<MasterPage key={type} type={type} />} />
+      ))}
     </Route>
   </>
 );
