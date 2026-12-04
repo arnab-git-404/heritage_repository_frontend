@@ -105,7 +105,7 @@ export const EditSubmissionModal = ({ open, onOpenChange, submission, onSuccess 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl">Edit Submission</DialogTitle>
           <DialogDescription>Update your submission details. Changes will require re-approval.</DialogDescription>

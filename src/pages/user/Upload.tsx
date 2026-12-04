@@ -12,12 +12,14 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
+import { cn } from "@/lib/utils";
 import {
   Upload as UploadIcon,
   AlertCircle,
+  ArrowRight,
+  Check,
   Loader2,
   CheckCircle,
 } from "lucide-react";
@@ -59,10 +61,17 @@ const Upload = () => {
       variant: "destructive",
     });
 
-  const handleNext = () => {
-    const error = stepError(currentStep, values);
-    if (error) return showError(error);
-    setCurrentStep((prev) => Math.min(LAST_STEP, prev + 1));
+  // Any step can be opened; moving forward stops at the first earlier step that is incomplete.
+  const goTo = (target: number) => {
+    let next = target;
+    let error = "";
+    for (let step = 1; step < target && !error; step++) {
+      error = stepError(step, values);
+      if (error) next = step;
+    }
+    setCurrentStep(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (error) showError(error);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -77,13 +86,7 @@ const Upload = () => {
       return;
     }
 
-    for (let step = 1; step < LAST_STEP; step++) {
-      const error = stepError(step, values);
-      if (error) {
-        setCurrentStep(step);
-        return showError(error);
-      }
-    }
+    if (STEPS.some((_, index) => stepError(index + 1, values))) return goTo(LAST_STEP);
 
     setSubmitting(true);
 
@@ -301,14 +304,12 @@ const Upload = () => {
     </div>
   );
 
-  const progressPercentage = (currentStep / LAST_STEP) * 100;
   const currentStepConfig = STEPS[currentStep - 1];
-  const StepIcon = currentStepConfig.icon;
 
   return (
     <div className="py-10 md:py-14">
-      <div className="container mx-auto max-w-4xl px-4">
-        <div className="mb-10 border-b pb-6">
+      <div className="container mx-auto px-4">
+        <div className="mb-8">
           <p className="eyebrow mb-2">Contribute</p>
           <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em] mb-2">
             Share a story with the{" "}
@@ -319,71 +320,52 @@ const Upload = () => {
           </p>
         </div>
 
-        <Card className="mb-8">
-          <CardContent className="pt-6">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm text-muted-foreground">
-                  <span>
-                    Step {currentStep} of {LAST_STEP}
-                  </span>
-                  <span>{Math.round(progressPercentage)}% Complete</span>
-                </div>
-                <Progress value={progressPercentage} className="h-2" />
-              </div>
-
-              <div className="flex items-center gap-3 pt-2">
-                <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary/10">
-                  <StepIcon className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold">{currentStepConfig.title}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {currentStepConfig.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-4 border-t">
-                {STEPS.map((step, index) => {
-                  const Icon = step.icon;
-                  const isCompleted = index + 1 < currentStep;
-                  const isCurrent = index + 1 === currentStep;
-
-                  return (
-                    <div
-                      key={step.title}
-                      className="flex flex-col items-center gap-1"
+        <nav aria-label="Submission steps" className="mb-8">
+          <ol className="grid grid-cols-4 border-b">
+            {STEPS.map((step, index) => {
+              const n = index + 1;
+              const done = n < currentStep;
+              const current = n === currentStep;
+              return (
+                <li key={step.title}>
+                  <button
+                    type="button"
+                    onClick={() => goTo(n)}
+                    disabled={submitting}
+                    aria-current={current ? "step" : undefined}
+                    className={cn(
+                      "-mb-px flex h-full w-full items-start gap-3 border-b-2 py-4 pr-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      current ? "border-primary" : "border-transparent hover:border-foreground/20",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm tabular-nums",
+                        done && "border-primary bg-primary text-primary-foreground",
+                        current && "border-primary text-primary",
+                        !done && !current && "text-muted-foreground",
+                      )}
                     >
-                      <div
-                        className={`h-8 w-8 rounded-full flex items-center justify-center border-2 transition-all ${
-                          isCompleted
-                            ? "bg-primary border-primary text-primary-foreground"
-                            : isCurrent
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-muted-foreground/30 text-muted-foreground"
-                        }`}
-                      >
-                        {isCompleted ? (
-                          <CheckCircle className="h-4 w-4" />
-                        ) : (
-                          <Icon className="h-4 w-4" />
-                        )}
-                      </div>
-                      <span
-                        className={`text-xs font-medium hidden md:block ${
-                          isCurrent ? "text-primary" : "text-muted-foreground"
-                        }`}
-                      >
-                        {index + 1}
+                      {done ? <Check className="h-4 w-4" aria-hidden="true" /> : n}
+                    </span>
+                    <span className="hidden min-w-0 sm:block">
+                      <span className={cn("block font-medium leading-tight", !current && "text-muted-foreground")}>
+                        {step.title}
                       </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+                      <span className="mt-1 hidden text-xs leading-snug text-muted-foreground lg:block">
+                        {step.description}
+                      </span>
+                    </span>
+                    {done && <span className="sr-only">(completed)</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-3 text-sm text-muted-foreground sm:hidden">
+            Step {currentStep} of {LAST_STEP} · <span className="text-foreground">{currentStepConfig.title}</span>
+          </p>
+        </nav>
 
         <form onSubmit={handleSubmit}>
           <Card>
@@ -406,25 +388,22 @@ const Upload = () => {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setCurrentStep((prev) => Math.max(1, prev - 1))}
+              onClick={() => goTo(Math.max(1, currentStep - 1))}
               disabled={currentStep === 1 || submitting}
               size="lg"
             >
-              Previous
+              Back
             </Button>
-
-            <div className="text-sm text-muted-foreground">
-              Step {currentStep} of {LAST_STEP}
-            </div>
 
             {currentStep < LAST_STEP ? (
               <Button
                 type="button"
-                onClick={handleNext}
+                onClick={() => goTo(currentStep + 1)}
                 disabled={submitting}
                 size="lg"
               >
-                Next Step
+                Continue to {STEPS[currentStep].title.toLowerCase()}
+                <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             ) : (
               <Button

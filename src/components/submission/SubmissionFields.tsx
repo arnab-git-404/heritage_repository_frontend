@@ -12,7 +12,7 @@ import { FilePreview } from "@/components/FilePreview";
 import { cn } from "@/lib/utils";
 import { findByName, useMasterOptions, type MasterOption } from "@/lib/masters";
 import {
-  AlertCircle, Box, CheckCircle, Eye, EyeOff, FileCheck, FileText, Image as ImageIcon, Info, Lock,
+  Box, CheckCircle, Eye, EyeOff, FileCheck, FileText, Image as ImageIcon,
   MapPin, Music, Shield, Upload as UploadIcon, Video, X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -49,13 +49,20 @@ const CONSENT_FILE_TYPES: { value: ConsentFileType; label: string; icon: typeof 
   { value: "video", label: "Video Recording", icon: Video, accept: "video/*" },
 ];
 
+// Each step shows a few form sections (rendered and validated per section below).
+const SECTION_TITLES: Record<number, string> = {
+  1: "Place & community",
+  2: "Description",
+  3: "Content file",
+  6: "Supporting documents (optional)",
+  4: "Consent",
+  5: "Access",
+};
+
 export const SUBMISSION_STEPS = [
-  { title: "Location & Category", icon: MapPin, description: "Where and what type of cultural content" },
-  { title: "Content Details", icon: FileText, description: "Describe your cultural heritage material" },
-  { title: "Upload Content", icon: UploadIcon, description: "Upload your cultural heritage file" },
-  { title: "Consent Documentation", icon: Shield, description: "Provide ethical consent documentation" },
-  { title: "Access & Permissions", icon: Lock, description: "Set access levels and permissions" },
-  { title: "Additional Information", icon: Info, description: "Optional supporting documents" },
+  { title: "About the material", icon: MapPin, description: "Where it comes from and what it is", sections: [1, 2] },
+  { title: "Media", icon: UploadIcon, description: "The recording or file, plus any supporting documents", sections: [3, 6] },
+  { title: "Consent & access", icon: Shield, description: "Consent records and who may see it", sections: [4, 5] },
 ];
 
 /**
@@ -225,9 +232,17 @@ const sizeError = (file: File | null, name: string) =>
     ? `${name} exceeds 10MB limit. Current: ${(file.size / 1024 / 1024).toFixed(2)}MB`
     : "";
 
-/** Returns the first problem with steps 1–6, or "" when the step is valid. */
+/** Returns the first problem in one of the steps (1-based), or "" when the step is valid. */
 export function stepError(step: number, v: SubmissionFormValues, existing: ExistingFiles = {}): string {
-  switch (step) {
+  for (const section of SUBMISSION_STEPS[step - 1]?.sections ?? []) {
+    const error = sectionError(section, v, existing);
+    if (error) return error;
+  }
+  return "";
+}
+
+function sectionError(section: number, v: SubmissionFormValues, existing: ExistingFiles): string {
+  switch (section) {
     case 1:
       return !v.countryId || !v.stateRegionId || !v.tribeId || !v.culturalDomainId || !v.title
         ? "Please complete all required fields in this step" : "";
@@ -489,7 +504,7 @@ function CheckboxGroup({ prefix, options, selected, onToggle }: {
   onToggle: (value: string) => void;
 }) {
   return (
-    <div className="grid md:grid-cols-2 gap-3">
+    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
       {options.map((option) => (
         <div key={option} className="flex items-center space-x-2 border rounded-sm p-3">
           <Checkbox id={`${prefix}-${option}`} checked={selected.includes(option)} onCheckedChange={() => onToggle(option)} />
@@ -500,7 +515,7 @@ function CheckboxGroup({ prefix, options, selected, onToggle }: {
   );
 }
 
-/** Renders one of steps 1–6. The parent owns the values and the step navigation. */
+/** Renders one step's sections. The parent owns the values and the step navigation. */
 export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
   step: number;
   values: SubmissionFormValues;
@@ -532,7 +547,21 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
   };
   const describesOther = v.contentWarnings.some((w) => w.toLowerCase() === "other");
 
-  switch (step) {
+  return (
+    <div className="divide-y">
+      {(SUBMISSION_STEPS[step - 1]?.sections ?? []).map((n) => (
+        <section key={n} aria-labelledby={`sf-section-${n}`} className="space-y-5 py-8 first:pt-0 last:pb-0">
+          <h3 id={`sf-section-${n}`} className="font-label text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {SECTION_TITLES[n]}
+          </h3>
+          {section(n)}
+        </section>
+      ))}
+    </div>
+  );
+
+  function section(n: number) {
+  switch (n) {
     case 1:
       return (
         <div className="space-y-6">
@@ -575,8 +604,6 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
                 onChange={(villageId, village) => onChange({ villageId, village })}
               />
             </div>
-          </div>
-          <div className="grid md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Tribe / Community <Required /></Label>
               <IdSelect
@@ -601,22 +628,21 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
                 onChange={(clanId, clan) => onChange({ clanId, clan })}
               />
             </div>
+            <div className="space-y-2">
+              <Label>Cultural Domain <Required /></Label>
+              <IdSelect
+                label="Cultural domain"
+                value={v.culturalDomainId}
+                name={v.culturalDomain}
+                options={domains}
+                placeholder="Select cultural domain"
+                onChange={(culturalDomainId, culturalDomain) => onChange({ culturalDomainId, culturalDomain })}
+              />
+            </div>
           </div>
           <p className="text-xs text-muted-foreground">
             Not in a list? Ask an administrator to add it under Master &amp; Configuration.
           </p>
-          <Separator />
-          <div className="space-y-2">
-            <Label>Cultural Domain <Required /></Label>
-            <IdSelect
-              label="Cultural domain"
-              value={v.culturalDomainId}
-              name={v.culturalDomain}
-              options={domains}
-              placeholder="Select cultural domain"
-              onChange={(culturalDomainId, culturalDomain) => onChange({ culturalDomainId, culturalDomain })}
-            />
-          </div>
           <div className="space-y-2">
             <Label htmlFor="sf-title">Title of Material <Required /></Label>
             <Input id="sf-title" value={v.title} onChange={text("title")} placeholder="Enter a descriptive title" />
@@ -626,11 +652,15 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
 
     case 2:
       return (
-        <div className="space-y-6">
+        <div className="grid gap-x-6 gap-y-6 lg:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="sf-description">Description <Required /></Label>
             <Textarea id="sf-description" value={v.description} onChange={text("description")} placeholder="Describe the cultural significance and context..." rows={6} maxLength={1500} />
             <p className="text-xs text-muted-foreground text-right">{v.description.length}/1500 characters</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="sf-significance">Cultural Significance (Optional)</Label>
+            <Textarea id="sf-significance" value={v.culturalSignificance} onChange={text("culturalSignificance")} placeholder="Explain the cultural importance and context..." rows={6} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="sf-keywords">Keywords <Required /></Label>
@@ -650,10 +680,6 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
               <OptionSelect value={v.recordingDay} onChange={(recordingDay) => onChange({ recordingDay })} placeholder="Day" options={DAYS} />
             </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="sf-significance">Cultural Significance (Optional)</Label>
-            <Textarea id="sf-significance" value={v.culturalSignificance} onChange={text("culturalSignificance")} placeholder="Explain the cultural importance and context..." rows={4} />
-          </div>
         </div>
       );
 
@@ -664,7 +690,7 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <div className="space-y-4">
             <Label>Content Type <Required /></Label>
             <RadioGroup value={v.contentFileType} onValueChange={(contentFileType: ContentFileType) => onChange({ contentFileType })}>
-              <div className="grid md:grid-cols-2 gap-3">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {Object.entries(CONTENT_TYPE_CONFIG).map(([type, { icon: Icon, label, formats }]) => (
                   <div key={type} className={choiceCard(v.contentFileType === type)}>
                     <RadioGroupItem value={type} id={`sf-type-${type}`} />
@@ -680,35 +706,34 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
               </div>
             </RadioGroup>
           </div>
-          {v.contentFileType !== "image" && (
-            <div className="space-y-2">
-              <Label>Language / Dialect <Required /></Label>
-              <IdSelect
-                label="Language / dialect"
-                value={v.languageId}
-                name={v.language}
-                options={languages}
-                placeholder="Select language"
-                onChange={(languageId, language) => onChange({ languageId, language })}
+          <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+            {v.contentFileType !== "image" && (
+              <div className="space-y-2">
+                <Label>Language / Dialect <Required /></Label>
+                <IdSelect
+                  label="Language / dialect"
+                  value={v.languageId}
+                  name={v.language}
+                  options={languages}
+                  placeholder="Select language"
+                  onChange={(languageId, language) => onChange({ languageId, language })}
+                />
+              </div>
+            )}
+            <div className={cn(v.contentFileType === "image" && "lg:col-span-2")}>
+              <FilePicker
+                id="sf-contentFile"
+                label="Content File"
+                required
+                file={v.contentFile}
+                onFile={(contentFile) => onChange({ contentFile })}
+                accept={config.accept}
+                existingUrl={existing.content}
+                previewType={v.contentFileType}
+                hint={`Accepted formats: ${config.formats} · Maximum 10MB`}
               />
             </div>
-          )}
-          <Alert>
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>File Size Limit</AlertTitle>
-            <AlertDescription>Maximum file size: 10MB</AlertDescription>
-          </Alert>
-          <FilePicker
-            id="sf-contentFile"
-            label="Content File"
-            required
-            file={v.contentFile}
-            onFile={(contentFile) => onChange({ contentFile })}
-            accept={config.accept}
-            existingUrl={existing.content}
-            previewType={v.contentFileType}
-            hint={`Accepted formats: ${config.formats}`}
-          />
+          </div>
         </div>
       );
     }
@@ -724,7 +749,7 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <div className="space-y-4">
             <Label>Consent Document Type <Required /></Label>
             <RadioGroup value={v.consentFileType} onValueChange={(consentFileType: ConsentFileType) => onChange({ consentFileType })}>
-              <div className="space-y-2">
+              <div className="grid gap-3 md:grid-cols-3">
                 {CONSENT_FILE_TYPES.map(({ value, label, icon: Icon }) => (
                   <div key={value} className={choiceCard(v.consentFileType === value)}>
                     <RadioGroupItem value={value} id={`sf-consent-${value}`} />
@@ -747,7 +772,7 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
             existingUrl={existing.consent}
             previewType={v.consentFileType}
           />
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Consent Type <Required /></Label>
               <OptionSelect value={v.consentType} onChange={(consentType) => onChange({ consentType })} placeholder="Select consent type" options={CONSENT_TYPES} />
@@ -756,16 +781,16 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
               <Label htmlFor="sf-consentDate">Consent Date <Required /></Label>
               <Input id="sf-consentDate" type="date" value={v.consentDate} onChange={text("consentDate")} />
             </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="sf-consentNames">Name(s) of Consenting Person(s) <Required /></Label>
-            <Input id="sf-consentNames" value={v.consentNames} onChange={text("consentNames")} placeholder="Enter full name(s)" />
+            <div className="space-y-2">
+              <Label htmlFor="sf-consentNames">Name(s) of Consenting Person(s) <Required /></Label>
+              <Input id="sf-consentNames" value={v.consentNames} onChange={text("consentNames")} placeholder="Enter full name(s)" />
+            </div>
           </div>
           <div className="space-y-3">
             <Label>Permission Type <Required /></Label>
             <CheckboxGroup prefix="sf-permission" options={PERMISSION_TYPES} selected={v.permissionType} onToggle={(value) => toggle("permissionType", value)} />
           </div>
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Duration / Validity <Required /></Label>
               <Select value={v.consentDuration} onValueChange={(consentDuration) => onChange({ consentDuration })}>
@@ -792,7 +817,7 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <div className="space-y-4">
             <Label>Access Tier <Required /></Label>
             <RadioGroup value={v.accessTier} onValueChange={(accessTier) => onChange({ accessTier })}>
-              <div className="space-y-3">
+              <div className="grid gap-3 md:grid-cols-3">
                 {Object.entries(ACCESS_TIERS).map(([tier, description]) => (
                   <div key={tier} className={cn(choiceCard(v.accessTier === tier), "items-start")}>
                     <RadioGroupItem value={tier} id={`sf-tier-${tier}`} className="mt-1" />
@@ -808,7 +833,7 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <Separator />
           <div className="space-y-3">
             <Label>Content Warnings (Optional)</Label>
-            <div className="grid md:grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {warningOptions.map((option) => (
                 <div key={option._id} className="flex items-center space-x-2 border rounded-sm p-3">
                   <Checkbox
@@ -830,35 +855,34 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
     case 6:
       return (
         <div className="space-y-6">
-          <Alert>
-            <Info className="h-4 w-4" />
-            <AlertTitle>Optional Information</AlertTitle>
-            <AlertDescription>These fields are optional but help provide additional context</AlertDescription>
-          </Alert>
-          <FilePicker
-            id="sf-translationFile"
-            label="Translation File"
-            file={v.translationFile}
-            onFile={(translationFile) => onChange({ translationFile })}
-            accept=".pdf,.docx,.txt"
-            existingUrl={existing.translation}
-          />
+          <p className="text-sm text-muted-foreground">Not required, but they help reviewers understand the material.</p>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <FilePicker
+              id="sf-translationFile"
+              label="Translation File"
+              file={v.translationFile}
+              onFile={(translationFile) => onChange({ translationFile })}
+              accept=".pdf,.docx,.txt"
+              existingUrl={existing.translation}
+            />
+            <FilePicker
+              id="sf-verificationDoc"
+              label="Verification Document from Community Elders/Scholars"
+              file={v.verificationDoc}
+              onFile={(verificationDoc) => onChange({ verificationDoc })}
+              accept=".pdf,.jpg,.png"
+              existingUrl={existing.verification}
+            />
+          </div>
           <div className="space-y-2">
             <Label htmlFor="sf-background">Background Information</Label>
-            <Textarea id="sf-background" value={v.backgroundInfo} onChange={text("backgroundInfo")} placeholder="Additional historical or cultural context..." rows={5} />
+            <Textarea id="sf-background" value={v.backgroundInfo} onChange={text("backgroundInfo")} placeholder="Additional historical or cultural context..." rows={4} />
           </div>
-          <FilePicker
-            id="sf-verificationDoc"
-            label="Verification Document from Community Elders/Scholars"
-            file={v.verificationDoc}
-            onFile={(verificationDoc) => onChange({ verificationDoc })}
-            accept=".pdf,.jpg,.png"
-            existingUrl={existing.verification}
-          />
         </div>
       );
 
     default:
       return null;
+  }
   }
 }
