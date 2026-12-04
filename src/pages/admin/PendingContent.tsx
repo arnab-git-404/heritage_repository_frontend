@@ -5,6 +5,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RejectionReasonSelect, withReason } from "@/components/admin/RejectionReason";
 import { AlertTriangle, CheckCircle, CheckCircle2, FileText, Shield, XCircle } from "lucide-react";
 import {
   ActionButtons, ActionDialog, RowAction, SubmissionCard, SubmissionGrid, SubmissionListPage,
@@ -26,6 +27,7 @@ const Pending = () => {
   const list = useAdminSubmissions("pending");
   const [selected, setSelected] = useState<Submission | null>(null);
   const [dialog, setDialog] = useState<"view" | "approve" | "reject" | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [checked, setChecked] = useState<string[]>([]);
 
@@ -36,6 +38,7 @@ const Pending = () => {
   };
   const close = () => {
     setDialog(null);
+    setRejectReason("");
     setRejectionReason("");
   };
 
@@ -182,10 +185,22 @@ const Pending = () => {
         variant="destructive"
         busyLabel="Rejecting..."
         busy={list.acting}
-        disabled={!rejectionReason.trim()}
-        onConfirm={() => setStatus({ status: "rejected", reason: rejectionReason }, "Submission rejected successfully")}
+        disabled={!withReason(rejectReason, rejectionReason)}
+        onConfirm={() => setStatus({ status: "rejected", reason: withReason(rejectReason, rejectionReason) }, "Submission rejected successfully")}
       >
-        <Textarea placeholder="Enter rejection reason..." value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} rows={5} />
+        <div className="space-y-4">
+          <RejectionReasonSelect value={rejectReason} onChange={setRejectReason} />
+          <div className="space-y-2">
+            <Label htmlFor="rejection-note">Note to the contributor</Label>
+            <Textarea
+              id="rejection-note"
+              placeholder={rejectReason ? "Optional: add details or what to change" : "Explain why, if no reason above fits"}
+              value={rejectionReason}
+              onChange={(e) => setRejectionReason(e.target.value)}
+              rows={4}
+            />
+          </div>
+        </div>
       </ActionDialog>
     </>
   );

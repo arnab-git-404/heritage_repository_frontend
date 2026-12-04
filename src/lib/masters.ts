@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-export type MasterKind = "country" | "state" | "village" | "tribe" | "language" | "culturalDomain";
+export type MasterKind =
+  | "country" | "state" | "village" | "tribe" | "clan" | "language" | "culturalDomain"
+  | "keyword" | "contentWarning" | "rejectionReason" | "enquiryType";
 
 export interface MasterOption {
   _id: string;

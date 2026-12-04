@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils";
 import { findByName, useMasterOptions } from "@/lib/masters";
 import {
   AlertCircle, Box, CheckCircle, Eye, EyeOff, FileCheck, FileText, Image as ImageIcon, Info, Lock,
-  MapPin, Music, Shield, Upload as UploadIcon, Video,
+  MapPin, Music, Shield, Upload as UploadIcon, Video, X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 // One form for creating a submission (pages/user/Upload) and amending one (EditSubmissionModal).
 
@@ -22,7 +23,6 @@ import {
 // master lists (lib/masters). The lists below are fixed by the backend schema.
 const CONSENT_TYPES = ["Individual Consent", "Collective / Community Consent", "Custodian Consent"];
 const PERMISSION_TYPES = ["Educational", "Research", "Cultural Display", "All the above"];
-const WARNING_OPTIONS = ["Sacred object", "Deceased person", "Ritual context", "Other"];
 
 const ACCESS_TIERS = {
   Public: "Open for general or educational sharing",
@@ -62,6 +62,7 @@ export interface SubmissionFormValues {
   country: string;
   stateRegion: string;
   tribe: string;
+  clan: string;
   village: string;
   culturalDomain: string;
   title: string;
@@ -99,7 +100,7 @@ export interface ExistingFiles {
 }
 
 export const emptySubmissionForm: SubmissionFormValues = {
-  country: "", stateRegion: "", tribe: "", village: "", culturalDomain: "", title: "",
+  country: "", stateRegion: "", tribe: "", clan: "", village: "", culturalDomain: "", title: "",
   description: "", keywords: "", language: "", culturalSignificance: "",
   recordingYear: "", recordingMonth: "", recordingDay: "",
   contentFileType: "audio", contentFile: null,
@@ -116,6 +117,7 @@ export interface EditableSubmission {
   country?: string;
   stateRegion?: string;
   tribe?: string;
+  clan?: string;
   village?: string;
   culturalDomain?: string;
   title?: string;
@@ -151,6 +153,7 @@ export function submissionToForm(s: EditableSubmission): SubmissionFormValues {
     country: s.country || "",
     stateRegion: s.stateRegion || "",
     tribe: s.tribe || "",
+    clan: s.clan || "",
     village: s.village || "",
     culturalDomain: s.culturalDomain || "",
     title: s.title || "",
@@ -218,7 +221,7 @@ export function toSubmissionFormData(v: SubmissionFormValues): FormData {
   const body = new FormData();
   const { recordingYear: y, recordingMonth: m, recordingDay: d } = v;
   const text: Record<string, string> = {
-    country: v.country, stateRegion: v.stateRegion, tribe: v.tribe, village: v.village,
+    country: v.country, stateRegion: v.stateRegion, tribe: v.tribe, clan: v.clan, village: v.village,
     culturalDomain: v.culturalDomain, title: v.title, description: v.description, keywords: v.keywords,
     language: v.language, dateOfRecording: y && m && d ? `${y}-${m}-${d}` : "",
     culturalSignificance: v.culturalSignificance, contentFileType: v.contentFileType,
@@ -356,6 +359,71 @@ function SuggestInput({ id, value, onChange, placeholder, suggestions }: {
   );
 }
 
+/** Keywords as removable chips with suggestions from the keyword master list; stored comma-separated. */
+function KeywordInput({ id, value, onChange, suggestions }: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: { _id: string; name: string }[];
+}) {
+  const [draft, setDraft] = useState("");
+  const tags = value.split(",").map((tag) => tag.trim()).filter(Boolean);
+  const has = (tag: string) => tags.some((t) => t.toLowerCase() === tag.toLowerCase());
+
+  const add = (raw: string) => {
+    const tag = raw.split(",").join(" ").trim();
+    if (tag && !has(tag)) onChange([...tags, tag].join(", "));
+    setDraft("");
+  };
+  const remove = (tag: string) => onChange(tags.filter((t) => t !== tag).join(", "));
+
+  return (
+    <div className="space-y-2">
+      {tags.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Chosen keywords">
+          {tags.map((tag) => (
+            <li key={tag}>
+              <Badge variant="secondary" className="gap-1 pr-1 text-xs normal-case tracking-normal">
+                {tag}
+                <button type="button" onClick={() => remove(tag)} aria-label={`Remove ${tag}`} className="rounded-sm p-0.5 hover:bg-foreground/10">
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Input
+        id={id}
+        list={`${id}-options`}
+        value={draft}
+        autoComplete="off"
+        placeholder={tags.length ? "Add another keyword" : "Type a keyword and press Enter"}
+        onChange={(e) => {
+          const next = e.target.value;
+          // Picking from the suggestion list fires a plain Event rather than an InputEvent.
+          const picked = !(e.nativeEvent instanceof InputEvent) && suggestions.some((s) => s.name === next);
+          if (picked || next.endsWith(",")) add(next);
+          else setDraft(next);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            add(draft);
+          } else if (e.key === "Backspace" && !draft && tags.length) {
+            remove(tags[tags.length - 1]);
+          }
+        }}
+        onBlur={() => draft.trim() && add(draft)}
+      />
+      <datalist id={`${id}-options`}>
+        {suggestions.filter((s) => !has(s.name)).map((s) => <option key={s._id} value={s.name} />)}
+      </datalist>
+      <p className="text-xs text-muted-foreground">Press Enter or a comma after each keyword.</p>
+    </div>
+  );
+}
+
 function CheckboxGroup({ prefix, options, selected, onToggle }: {
   prefix: string;
   options: string[];
@@ -392,15 +460,22 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
   const stateId = findByName(states, v.stateRegion)?._id;
   const villages = useMasterOptions(stateId ? "village" : null, stateId);
   const tribes = useMasterOptions("tribe");
+  const tribeId = findByName(tribes, v.tribe)?._id;
+  const clans = useMasterOptions(tribeId ? "clan" : null, tribeId);
   const languages = useMasterOptions("language");
   const domains = useMasterOptions("culturalDomain");
+  const keywords = useMasterOptions("keyword");
+  const warnings = useMasterOptions("contentWarning");
   const names = (items: { name: string }[]) => items.map((item) => item.name);
+  // Warnings already on the record stay ticked and visible even if since removed from the list.
+  const warningOptions = [...names(warnings), ...v.contentWarnings.filter((w) => !names(warnings).includes(w))];
+  const describesOther = v.contentWarnings.some((w) => w.toLowerCase() === "other");
 
   switch (step) {
     case 1:
       return (
         <div className="space-y-6">
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Country <Required /></Label>
               <OptionSelect value={v.country} onChange={(country) => onChange({ country, stateRegion: "", village: "" })} placeholder="Select country" options={names(countries)} />
@@ -414,12 +489,18 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
               )}
             </div>
             <div className="space-y-2">
+              <Label htmlFor="sf-village">Village (Optional)</Label>
+              <SuggestInput id="sf-village" value={v.village} onChange={(village) => onChange({ village })} placeholder="Choose or type a village" suggestions={villages} />
+            </div>
+          </div>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-2">
               <Label htmlFor="sf-tribe">Tribe / Community <Required /></Label>
               <SuggestInput id="sf-tribe" value={v.tribe} onChange={(tribe) => onChange({ tribe })} placeholder="Choose or type a tribe/community" suggestions={tribes} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="sf-village">Village (Optional)</Label>
-              <SuggestInput id="sf-village" value={v.village} onChange={(village) => onChange({ village })} placeholder="Choose or type a village" suggestions={villages} />
+              <Label htmlFor="sf-clan">Clan / Sub-group (Optional)</Label>
+              <SuggestInput id="sf-clan" value={v.clan} onChange={(clan) => onChange({ clan })} placeholder={v.tribe ? "Choose or type a clan" : "Choose a tribe first for suggestions"} suggestions={clans} />
             </div>
           </div>
           <Separator />
@@ -444,7 +525,7 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           </div>
           <div className="space-y-2">
             <Label htmlFor="sf-keywords">Keywords <Required /></Label>
-            <Input id="sf-keywords" value={v.keywords} onChange={text("keywords")} placeholder="e.g., traditional, ceremony, harvest (comma-separated)" />
+            <KeywordInput id="sf-keywords" value={v.keywords} onChange={(value) => onChange({ keywords: value })} suggestions={keywords} />
           </div>
           <div className="space-y-2">
             <Label>Date of Recording / Creation (Optional)</Label>
@@ -605,8 +686,8 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <Separator />
           <div className="space-y-3">
             <Label>Content Warnings (Optional)</Label>
-            <CheckboxGroup prefix="sf-warning" options={WARNING_OPTIONS} selected={v.contentWarnings} onToggle={(value) => toggle("contentWarnings", value)} />
-            {v.contentWarnings.includes("Other") && (
+            <CheckboxGroup prefix="sf-warning" options={warningOptions} selected={v.contentWarnings} onToggle={(value) => toggle("contentWarnings", value)} />
+            {describesOther && (
               <Input placeholder="Specify other warning" value={v.warningOtherText} onChange={text("warningOtherText")} />
             )}
           </div>

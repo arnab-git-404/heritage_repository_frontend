@@ -12,6 +12,7 @@ export interface Submission {
   country: string;
   stateRegion: string;
   tribe: string;
+  clan?: string;
   village?: string;
   culturalDomain: string;
   title: string;

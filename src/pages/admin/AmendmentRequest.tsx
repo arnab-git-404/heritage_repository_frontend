@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { RejectionReasonSelect, withReason } from '@/components/admin/RejectionReason';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   FileEdit,
@@ -64,6 +65,7 @@ export default function AmendmentRequests() {
   const [showReviewDialog, setShowReviewDialog] = useState(false);
   const [reviewAction, setReviewAction] = useState<'approve' | 'reject'>('approve');
   const [reviewNotes, setReviewNotes] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
 // Add new state for view modal
@@ -127,11 +129,13 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
     }
   };
 
-  const handleReview = async () => {
-    if (!selectedAmendment) return;
+  // Arguments let the view modal act on its amendment directly; state set just before a call is not yet updated.
+  const handleReview = async (amendment = selectedAmendment, action = reviewAction) => {
+    if (!amendment) return;
 
-    if (reviewAction === 'reject' && !reviewNotes.trim()) {
-      alert('Please provide a reason for rejection');
+    const notes = action === 'approve' ? reviewNotes : withReason(rejectReason, reviewNotes);
+    if (action === 'reject' && !notes) {
+      alert('Please choose or write a reason for rejection');
       return;
     }
 
@@ -139,7 +143,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
       setSubmitting(true);
       const token = getAdminToken();
       const res = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/amendments/${selectedAmendment._id}/review`,
+        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/amendments/${amendment._id}/review`,
         {
           method: 'PATCH',
           headers: {
@@ -147,8 +151,8 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            approved: reviewAction === 'approve',
-            reviewNotes: reviewNotes || undefined,
+            approved: action === 'approve',
+            reviewNotes: notes || undefined,
           }),
         }
       );
@@ -160,7 +164,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
       }
 
       alert(
-        reviewAction === 'approve'
+        action === 'approve'
           ? `Amendment approved! Now ${data.newVersion ? `v${data.newVersion}` : 'live'}`
           : 'Amendment rejected - Original version preserved'
       );
@@ -169,6 +173,7 @@ const [viewComparison, setViewComparison] = useState<Comparison | null>(null);
       setSelectedAmendment(null);
       setComparison(null);
       setReviewNotes('');
+      setRejectReason('');
       fetchAmendments();
     } catch (error) {
       console.error('Error reviewing amendment:', error);
@@ -680,8 +685,9 @@ const renderFieldValue = (value: any, type: string) => {
               <CardDescription>Approve or reject this amendment request</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <RejectionReasonSelect value={rejectReason} onChange={setRejectReason} />
               <div className="space-y-2">
-                <Label htmlFor="view-review-notes">Admin Notes (Optional for approve, Required for reject)</Label>
+                <Label htmlFor="view-review-notes">Notes (optional; needed to reject when no reason is chosen)</Label>
                 <Textarea
                   id="view-review-notes"
                   value={reviewNotes}
@@ -695,15 +701,15 @@ const renderFieldValue = (value: any, type: string) => {
                 <Button
                   variant="destructive"
                   onClick={() => {
-                    if (!reviewNotes.trim()) {
-                      alert('Please provide a rejection reason');
+                    if (!withReason(rejectReason, reviewNotes)) {
+                      alert('Please choose or write a reason for rejection');
                       return;
                     }
                     setSelectedAmendment(viewingAmendment);
                     setComparison(viewComparison);
                     setReviewAction('reject');
                     setShowViewModal(false);
-                    handleReview();
+                    handleReview(viewingAmendment, 'reject');
                   }}
                   disabled={submitting}
                 >
@@ -716,7 +722,7 @@ const renderFieldValue = (value: any, type: string) => {
                     setComparison(viewComparison);
                     setReviewAction('approve');
                     setShowViewModal(false);
-                    handleReview();
+                    handleReview(viewingAmendment, 'approve');
                   }}
                   disabled={submitting}
                 >
@@ -824,9 +830,10 @@ const renderFieldValue = (value: any, type: string) => {
               </Card>
 
               {/* Review Notes */}
+              {reviewAction === 'reject' && <RejectionReasonSelect value={rejectReason} onChange={setRejectReason} />}
               <div className="space-y-2">
                 <Label htmlFor="review-notes">
-                  {reviewAction === 'approve' ? 'Admin Notes (Optional)' : 'Rejection Reason *'}
+                  {reviewAction === 'approve' ? 'Admin Notes (Optional)' : 'Note to the contributor'}
                 </Label>
                 <Textarea
                   id="review-notes"
@@ -835,10 +842,11 @@ const renderFieldValue = (value: any, type: string) => {
                   placeholder={
                     reviewAction === 'approve'
                       ? 'Add any notes for the user (optional)'
-                      : 'Explain why this amendment is being rejected (required)'
+                      : rejectReason
+                        ? 'Optional: add details or what to change'
+                        : 'Explain why, if no reason above fits'
                   }
                   rows={4}
-                  required={reviewAction === 'reject'}
                 />
               </div>
             </div>
@@ -849,8 +857,8 @@ const renderFieldValue = (value: any, type: string) => {
               Cancel
             </Button>
             <Button
-              onClick={handleReview}
-              disabled={submitting || (reviewAction === 'reject' && !reviewNotes.trim())}
+              onClick={() => handleReview()}
+              disabled={submitting || (reviewAction === 'reject' && !withReason(rejectReason, reviewNotes))}
               variant={reviewAction === 'approve' ? 'default' : 'destructive'}
             >
               {submitting ? (

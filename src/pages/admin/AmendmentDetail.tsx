@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { RejectionReasonSelect, withReason } from '@/components/admin/RejectionReason';
 import {
   ArrowLeft,
   CheckCircle,
@@ -24,6 +25,7 @@ export default function AmendmentDetail() {
 
   const [loading, setLoading] = useState(true);
   const [reviewNotes, setReviewNotes] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
 
@@ -137,8 +139,9 @@ const renderFieldValue = (value: any, type: string) => {
 };
 
   const handleReview = async (approved: boolean) => {
-    if (!approved && !reviewNotes.trim()) {
-      alert('Please provide a reason for rejection');
+    const notes = approved ? reviewNotes : withReason(rejectReason, reviewNotes);
+    if (!approved && !notes) {
+      alert('Please choose or write a reason for rejection');
       return;
     }
 
@@ -155,7 +158,7 @@ const renderFieldValue = (value: any, type: string) => {
           },
           body: JSON.stringify({
             approved,
-            reviewNotes: reviewNotes || undefined,
+            reviewNotes: notes || undefined,
           }),
         }
       );
@@ -326,8 +329,9 @@ const renderFieldValue = (value: any, type: string) => {
               <CardDescription>Approve or reject this amendment request</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <RejectionReasonSelect value={rejectReason} onChange={setRejectReason} />
               <div className="space-y-2">
-                <Label htmlFor="view-review-notes">Admin Notes (Optional for approve, Required for reject)</Label>
+                <Label htmlFor="view-review-notes">Notes (optional; needed to reject when no reason is chosen)</Label>
                 <Textarea
                   id="view-review-notes"
                   value={reviewNotes}
@@ -340,13 +344,7 @@ const renderFieldValue = (value: any, type: string) => {
               <div className="flex gap-3 justify-end">
                 <Button
                   variant="destructive"
-                  onClick={() => {
-                    if (!reviewNotes.trim()) {
-                      alert('Please provide a rejection reason');
-                      return;
-                    }
-                    handleReview(false);
-                  }}
+                  onClick={() => handleReview(false)}
                   disabled={submitting}
                 >
                   <XCircle className="h-4 w-4 mr-2" />

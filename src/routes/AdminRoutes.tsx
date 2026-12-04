@@ -13,16 +13,7 @@ import AdminLogin from "@/pages/admin/AdminLogin";
 import Settings from "@/pages/admin/Settings";
 import ActivityLogs from "@/pages/admin/ActivityLogs";
 import RolesPermissions from "@/pages/admin/RolesPermissions";
-import { MasterPage, MasterType } from "@/pages/admin/MasterConfiguration";
-
-const MASTER_ROUTES: [string, MasterType][] = [
-  ["countries", "country"],
-  ["states", "state"],
-  ["villages", "village"],
-  ["tribes", "tribe"],
-  ["languages", "language"],
-  ["cultural-domains", "culturalDomain"],
-];
+import { MASTER_ROUTES, MasterPage } from "@/pages/admin/MasterConfiguration";
 
 export const AdminRoutes = (
   <>

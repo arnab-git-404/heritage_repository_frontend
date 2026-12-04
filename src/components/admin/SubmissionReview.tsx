@@ -138,7 +138,7 @@ export function TierBadge({ tier }: { tier?: string }) {
   return <Badge variant={TIER_VARIANT[tier.toLowerCase()] ?? "outline"}>{tier}</Badge>;
 }
 
-const placeLine = (s: Submission) => [s.tribe, s.village, s.stateRegion, s.country].filter(Boolean).join(" · ");
+const placeLine = (s: Submission) => [s.tribe, s.clan, s.village, s.stateRegion, s.country].filter(Boolean).join(" · ");
 
 function MediaThumb({ url, type }: { url?: string; type: string }) {
   if (url && type === "image") {
@@ -561,6 +561,7 @@ function SubmissionDetails({ submission: s }: { submission: Submission }) {
                 <p>Country: {s.country}</p>
                 <p>State/Region: {s.stateRegion}</p>
                 <p>Tribe: {s.tribe}</p>
+                {s.clan && <p>Clan / sub-group: {s.clan}</p>}
                 {s.village && <p>Village: {s.village}</p>}
               </div>
             </div>

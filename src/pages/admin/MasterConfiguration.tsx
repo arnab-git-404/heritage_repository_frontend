@@ -1,8 +1,10 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Database, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Database, Loader2, MoreHorizontal, Pencil, Plus, Power, PowerOff, Search, Trash2, X } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,65 +19,97 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { adminFetch } from "@/lib/adminAuth";
+import type { MasterKind as MasterType } from "@/lib/masters";
 
-export type MasterType = "country" | "state" | "village" | "tribe" | "language" | "culturalDomain";
+export type { MasterType };
 
 interface MasterEntry {
   _id: string;
   type: MasterType;
   name: string;
   parent: string | null;
+  active: boolean;
   childCount?: number;
   updatedAt: string;
 }
 
+/** Types that nest under another: the parent's id is stored on each entry. Mirrors the backend MASTER_TYPES. */
+const PARENT: Partial<Record<MasterType, MasterType>> = { state: "country", village: "state", clan: "tribe" };
+const CONTRIBUTORS = "contributor forms, review filters and the public website";
+
 const CONFIG: Record<MasterType, {
+  path: string;
   title: string;
+  /** Used as a column, filter and field label when this type is another type's parent. */
+  label: string;
   singular: string;
   plural: string;
   description: string;
-  /** Entries nested under this type: their page and the query parameter that filters it. */
-  child?: { title: string; href: string; param: "country" | "state"; singular: string; plural: string };
+  /** Where active entries appear; inactive ones are hidden there. */
+  usedBy: string;
 }> = {
   country: {
-    title: "Countries",
-    singular: "country",
-    plural: "countries",
+    path: "countries", title: "Countries", label: "Country", singular: "country", plural: "countries",
     description: "The top of the place hierarchy. States and regions are added under a country.",
-    child: { title: "States / regions", href: "/admin/masters/states", param: "country", singular: "state", plural: "states" },
+    usedBy: CONTRIBUTORS,
   },
   state: {
-    title: "States / Regions",
-    singular: "state or region",
-    plural: "states and regions",
+    path: "states", title: "States / Regions", label: "State / region", singular: "state or region", plural: "states and regions",
     description: "Each belongs to a country. Villages are added under a state or region.",
-    child: { title: "Villages", href: "/admin/masters/villages", param: "state", singular: "village", plural: "villages" },
+    usedBy: CONTRIBUTORS,
   },
   village: {
-    title: "Villages",
-    singular: "village",
-    plural: "villages",
+    path: "villages", title: "Villages", label: "Village", singular: "village", plural: "villages",
     description: "Villages and towns, each within a state or region.",
+    usedBy: "contributor suggestions",
   },
   tribe: {
-    title: "Tribes / Communities",
-    singular: "tribe or community",
-    plural: "tribes and communities",
-    description: "The communities a contribution can belong to.",
+    path: "tribes", title: "Tribes / Communities", label: "Tribe / community", singular: "tribe or community", plural: "tribes and communities",
+    description: "The communities a contribution can belong to. Clans and sub-groups are added under a tribe.",
+    usedBy: "contributor suggestions",
+  },
+  clan: {
+    path: "clans", title: "Clans / Sub-groups", label: "Clan / sub-group", singular: "clan or sub-group", plural: "clans and sub-groups",
+    description: "Clans and sub-groups, each within a tribe or community.",
+    usedBy: "contributor suggestions",
   },
   language: {
-    title: "Languages",
-    singular: "language",
-    plural: "languages",
+    path: "languages", title: "Languages", label: "Language", singular: "language", plural: "languages",
     description: "Languages and dialects used in recorded material.",
+    usedBy: "contributor suggestions",
   },
   culturalDomain: {
-    title: "Cultural Domains",
-    singular: "cultural domain",
-    plural: "cultural domains",
+    path: "cultural-domains", title: "Cultural Domains", label: "Cultural domain", singular: "cultural domain", plural: "cultural domains",
     description: "Categories of heritage, such as folk song, ritual or oral narrative.",
+    usedBy: CONTRIBUTORS,
+  },
+  keyword: {
+    path: "keywords", title: "Keywords", label: "Keyword", singular: "keyword", plural: "keywords",
+    description: "Suggested subject tags. Contributors pick from these and can still add their own.",
+    usedBy: "contributor suggestions",
+  },
+  contentWarning: {
+    path: "content-warnings", title: "Content Warnings", label: "Content warning", singular: "content warning", plural: "content warnings",
+    description: "Cautions contributors can attach to material. An entry named “Other” lets them describe their own.",
+    usedBy: "contributor forms",
+  },
+  rejectionReason: {
+    path: "rejection-reasons", title: "Rejection Reasons", label: "Rejection reason", singular: "rejection reason", plural: "rejection reasons",
+    description: "Standard reasons reviewers choose from when rejecting a submission or an amendment.",
+    usedBy: "the reviewers’ reject dialogs",
+  },
+  enquiryType: {
+    path: "enquiry-types", title: "Enquiry Types", label: "Enquiry type", singular: "enquiry type", plural: "enquiry types",
+    description: "The options visitors choose from on the website contact form.",
+    usedBy: "the website contact form",
   },
 };
+
+/** [path, type] for each master page, used by the admin routes. */
+export const MASTER_ROUTES = Object.entries(CONFIG).map(([type, { path }]) => [path, type as MasterType] as const);
+
+const childOf = (type: MasterType) =>
+  (Object.keys(PARENT) as MasterType[]).find((key) => PARENT[key] === type) ?? null;
 
 const PAGE_SIZE = 20;
 const ALL = "all";
@@ -108,20 +142,19 @@ function useMasterItems(type: MasterType | null) {
   return { items, loading, reload };
 }
 
-function FilterSelect({ value, onChange, placeholder, allLabel, options }: {
+function FilterSelect({ value, onChange, type, options }: {
   value: string;
   onChange: (value: string) => void;
-  placeholder: string;
-  allLabel: string;
+  type: MasterType;
   options: MasterEntry[];
 }) {
   return (
     <Select value={value || ALL} onValueChange={(next) => onChange(next === ALL ? "" : next)}>
-      <SelectTrigger className="w-full sm:w-52" aria-label={placeholder}>
-        <SelectValue placeholder={placeholder} />
+      <SelectTrigger className="w-full sm:w-52" aria-label={CONFIG[type].label}>
+        <SelectValue placeholder={CONFIG[type].label} />
       </SelectTrigger>
       <SelectContent className="max-h-72">
-        <SelectItem value={ALL}>{allLabel}</SelectItem>
+        <SelectItem value={ALL}>All {CONFIG[type].plural}</SelectItem>
         {options.map((option) => (
           <SelectItem key={option._id} value={option._id}>{option.name}</SelectItem>
         ))}
@@ -130,21 +163,24 @@ function FilterSelect({ value, onChange, placeholder, allLabel, options }: {
   );
 }
 
-function EntryDialog({ type, entry, open, onClose, onSaved, countries, states, defaults }: {
+function EntryDialog({ type, entry, open, onClose, onSaved, parents, grands, defaults }: {
   type: MasterType;
   /** The entry being renamed; null when adding. */
   entry: MasterEntry | null;
   open: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
-  countries: MasterEntry[];
-  states: MasterEntry[];
-  defaults: { country: string; state: string };
+  parents: MasterEntry[];
+  grands: MasterEntry[];
+  defaults: { parent: string; grand: string };
 }) {
   const config = CONFIG[type];
+  const parentType = PARENT[type] ?? null;
+  const grandType = parentType ? PARENT[parentType] ?? null : null;
   const [name, setName] = useState("");
-  const [country, setCountry] = useState("");
-  const [state, setState] = useState("");
+  const [grand, setGrand] = useState("");
+  const [parent, setParent] = useState("");
+  const [active, setActive] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -152,22 +188,18 @@ function EntryDialog({ type, entry, open, onClose, onSaved, countries, states, d
     if (!open) return;
     setError("");
     setName(entry?.name ?? "");
-    const stateId = type === "village" ? (entry?.parent ?? defaults.state) : "";
-    setState(stateId);
-    setCountry(
-      type === "state"
-        ? (entry?.parent ?? defaults.country)
-        : states.find((s) => s._id === stateId)?.parent ?? defaults.country,
-    );
-  }, [open, entry, type, states, defaults.country, defaults.state]);
+    setActive(entry?.active ?? true);
+    const parentId = entry?.parent ?? defaults.parent;
+    setParent(parentId);
+    setGrand(grandType ? (parents.find((p) => p._id === parentId)?.parent ?? defaults.grand) : "");
+  }, [open, entry, grandType, parents, defaults.parent, defaults.grand]);
 
-  const parent = type === "state" ? country : type === "village" ? state : null;
-  const statesInCountry = states.filter((s) => !country || s.parent === country);
+  const parentOptions = parents.filter((p) => !grandType || !grand || p.parent === grand);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return setError("Enter a name.");
-    if (parent === "") return setError(`Choose a ${type === "state" ? "country" : "state or region"}.`);
+    if (parentType && !parent) return setError(`Choose a ${CONFIG[parentType].label.toLowerCase()}.`);
     setSaving(true);
     setError("");
     try {
@@ -175,7 +207,10 @@ function EntryDialog({ type, entry, open, onClose, onSaved, countries, states, d
         await adminFetch(`/api/admin/masters/${entry._id}`, { method: "PATCH", body: JSON.stringify({ name: name.trim() }) });
         onSaved(`${capitalize(config.singular)} renamed`);
       } else {
-        await adminFetch("/api/admin/masters", { method: "POST", body: JSON.stringify({ type, name: name.trim(), parent }) });
+        await adminFetch("/api/admin/masters", {
+          method: "POST",
+          body: JSON.stringify({ type, name: name.trim(), parent: parentType ? parent : null, active }),
+        });
         onSaved(`${capitalize(config.singular)} added`);
       }
     } catch (err) {
@@ -185,6 +220,20 @@ function EntryDialog({ type, entry, open, onClose, onSaved, countries, states, d
     }
   };
 
+  const select = (forType: MasterType, value: string, onChange: (value: string) => void, options: MasterEntry[], disabled: boolean) => (
+    <div className="space-y-2">
+      <Label>{CONFIG[forType].label}</Label>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger aria-label={CONFIG[forType].label}>
+          <SelectValue placeholder={`Select a ${CONFIG[forType].label.toLowerCase()}`} />
+        </SelectTrigger>
+        <SelectContent className="max-h-72">
+          {options.map((o) => <SelectItem key={o._id} value={o._id}>{o.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -192,46 +241,33 @@ function EntryDialog({ type, entry, open, onClose, onSaved, countries, states, d
           <DialogHeader>
             <DialogTitle>{entry ? `Edit ${config.singular}` : `Add ${config.singular}`}</DialogTitle>
             <DialogDescription>
-              {entry && parent !== null ? "Only the name can be changed. To move it, add it under the new parent instead." : config.description}
+              {entry && parentType ? "The parent can't be changed. To move it, add it under the new parent instead." : config.description}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
-            {(type === "state" || type === "village") && (
-              <div className="space-y-2">
-                <Label>Country</Label>
-                <Select value={country} onValueChange={(next) => { setCountry(next); setState(""); }} disabled={Boolean(entry)}>
-                  <SelectTrigger aria-label="Country">
-                    <SelectValue placeholder="Select a country" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-72">
-                    {countries.map((c) => <SelectItem key={c._id} value={c._id}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                {countries.length === 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    No countries yet. <Link to="/admin/masters/countries" className="link">Add a country</Link> first.
-                  </p>
-                )}
-              </div>
-            )}
-            {type === "village" && (
-              <div className="space-y-2">
-                <Label>State / region</Label>
-                <Select value={state} onValueChange={setState} disabled={Boolean(entry) || !country}>
-                  <SelectTrigger aria-label="State or region">
-                    <SelectValue placeholder={country ? "Select a state or region" : "Select a country first"} />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-72">
-                    {statesInCountry.map((s) => <SelectItem key={s._id} value={s._id}>{s.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+            {grandType && select(grandType, grand, (next) => { setGrand(next); setParent(""); }, grands, Boolean(entry))}
+            {parentType && select(parentType, parent, setParent, parentOptions, Boolean(entry) || Boolean(grandType && !grand))}
+            {parentType && parents.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No {CONFIG[parentType].plural} yet.{" "}
+                <Link to={`/admin/masters/${CONFIG[parentType].path}`} className="link">Add one</Link> first.
+              </p>
             )}
             <div className="space-y-2">
               <Label htmlFor="master-name">Name</Label>
               <Input id="master-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus autoComplete="off" />
             </div>
+            {/* Editing leaves status alone: it changes only through the confirmed Activate/Deactivate action. */}
+            {!entry && (
+              <div className="flex items-start justify-between gap-4 rounded-sm border p-3">
+                <div>
+                  <Label htmlFor="master-active">Active</Label>
+                  <p className="text-sm text-muted-foreground">Inactive entries are hidden from {config.usedBy}.</p>
+                </div>
+                <Switch id="master-active" checked={active} onCheckedChange={setActive} />
+              </div>
+            )}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
 
@@ -248,50 +284,60 @@ function EntryDialog({ type, entry, open, onClose, onSaved, countries, states, d
   );
 }
 
-/** One master list as a table page: search, parent filters, add/edit dialog and delete. */
+/** One master list as a table page: search, parent filters, add/edit dialog, status and delete. */
 export function MasterPage({ type }: { type: MasterType }) {
   const config = CONFIG[type];
+  const parentType = PARENT[type] ?? null;
+  const grandType = parentType ? PARENT[parentType] ?? null : null;
+  const childType = childOf(type);
+  const child = childType ? CONFIG[childType] : null;
+
   const { toast } = useToast();
   const [params, setParams] = useSearchParams();
   const { items, loading, reload } = useMasterItems(type);
-  const countries = useMasterItems(type === "state" || type === "village" ? "country" : null);
-  const states = useMasterItems(type === "village" ? "state" : null);
+  const parents = useMasterItems(parentType);
+  const grands = useMasterItems(grandType);
 
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"" | "active" | "inactive">("");
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<{ entry: MasterEntry | null } | null>(null);
   const [toDelete, setToDelete] = useState<MasterEntry | null>(null);
+  const [toToggle, setToToggle] = useState<MasterEntry | null>(null);
 
-  const countryFilter = params.get("country") ?? "";
-  const stateFilter = params.get("state") ?? "";
-  const setFilter = (key: "country" | "state", value: string) => {
+  // Parent filters live in the URL (?country=…&state=…), so drill-down links land pre-filtered.
+  const parentFilter = parentType ? params.get(parentType) ?? "" : "";
+  const grandFilter = grandType ? params.get(grandType) ?? "" : "";
+  const setFilter = (key: MasterType, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
-    if (key === "country") next.delete("state");
+    if (key === grandType && parentType) next.delete(parentType);
     setParams(next, { replace: true });
     setPage(1);
   };
 
   const nameOf = (list: MasterEntry[], id?: string | null) => list.find((entry) => entry._id === id)?.name ?? "—";
-  const countryIdOf = (item: MasterEntry) =>
-    type === "state" ? item.parent : type === "village" ? states.items.find((s) => s._id === item.parent)?.parent : null;
+  const grandIdOf = (item: MasterEntry) => parents.items.find((p) => p._id === item.parent)?.parent;
 
   const query = search.trim().toLowerCase();
   const filtered = items.filter(
     (item) =>
       (!query || item.name.toLowerCase().includes(query)) &&
-      (!countryFilter || countryIdOf(item) === countryFilter) &&
-      (!stateFilter || item.parent === stateFilter),
+      (!status || item.active === (status === "active")) &&
+      (!parentFilter || item.parent === parentFilter) &&
+      (!grandFilter || grandIdOf(item) === grandFilter),
   );
-  const filtering = Boolean(query || countryFilter || stateFilter);
+  const filtering = Boolean(query || status || parentFilter || grandFilter);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const columnCount = 3 + (type === "state" ? 1 : 0) + (type === "village" ? 2 : 0) + (config.child ? 1 : 0);
+  const columnCount = 4 + (parentType ? 1 : 0) + (grandType ? 1 : 0) + (child ? 1 : 0);
+  const childLink = (item: MasterEntry) => `/admin/masters/${child?.path}?${type}=${item._id}`;
 
   const clearFilters = () => {
     setSearch("");
+    setStatus("");
     setParams(new URLSearchParams(), { replace: true });
     setPage(1);
   };
@@ -303,6 +349,16 @@ export function MasterPage({ type }: { type: MasterType }) {
       reload();
     } catch (error) {
       toast({ title: "Could not delete", description: (error as Error).message, variant: "destructive" });
+    }
+  };
+
+  const toggleActive = async (item: MasterEntry) => {
+    try {
+      await adminFetch(`/api/admin/masters/${item._id}`, { method: "PATCH", body: JSON.stringify({ active: !item.active }) });
+      toast({ title: `${capitalize(config.singular)} ${item.active ? "deactivated" : "activated"}`, description: item.name });
+      reload();
+    } catch (error) {
+      toast({ title: "Could not change status", description: (error as Error).message, variant: "destructive" });
     }
   };
 
@@ -333,24 +389,27 @@ export function MasterPage({ type }: { type: MasterType }) {
             className="pl-9"
           />
         </div>
-        {(type === "state" || type === "village") && (
+        {grandType && (
+          <FilterSelect value={grandFilter} onChange={(value) => setFilter(grandType, value)} type={grandType} options={grands.items} />
+        )}
+        {parentType && (
           <FilterSelect
-            value={countryFilter}
-            onChange={(value) => setFilter("country", value)}
-            placeholder="Country"
-            allLabel="All countries"
-            options={countries.items}
+            value={parentFilter}
+            onChange={(value) => setFilter(parentType, value)}
+            type={parentType}
+            options={parents.items.filter((p) => !grandFilter || p.parent === grandFilter)}
           />
         )}
-        {type === "village" && (
-          <FilterSelect
-            value={stateFilter}
-            onChange={(value) => setFilter("state", value)}
-            placeholder="State / region"
-            allLabel="All states and regions"
-            options={states.items.filter((s) => !countryFilter || s.parent === countryFilter)}
-          />
-        )}
+        <Select value={status || ALL} onValueChange={(next) => { setStatus(next === ALL ? "" : (next as "active" | "inactive")); setPage(1); }}>
+          <SelectTrigger className="w-full sm:w-40" aria-label="Status">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All statuses</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="inactive">Inactive</SelectItem>
+          </SelectContent>
+        </Select>
         {filtering && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
             <X className="mr-1 h-4 w-4" />
@@ -367,9 +426,10 @@ export function MasterPage({ type }: { type: MasterType }) {
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
               <TableHead>Name</TableHead>
-              {type === "village" && <TableHead>State / region</TableHead>}
-              {(type === "state" || type === "village") && <TableHead>Country</TableHead>}
-              {config.child && <TableHead className="text-right">{config.child.title}</TableHead>}
+              {parentType && <TableHead>{CONFIG[parentType].label}</TableHead>}
+              {grandType && <TableHead>{CONFIG[grandType].label}</TableHead>}
+              {child && <TableHead className="text-right">{child.title}</TableHead>}
+              <TableHead>Status</TableHead>
               <TableHead>Last updated</TableHead>
               <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
@@ -393,7 +453,7 @@ export function MasterPage({ type }: { type: MasterType }) {
                   ) : (
                     <>
                       <p className="font-medium">No {config.plural} yet</p>
-                      <p className="mb-4 text-sm text-muted-foreground">Add the first one to make it available to contributors.</p>
+                      <p className="mb-4 text-sm text-muted-foreground">Add the first one to make it available in {config.usedBy}.</p>
                       <Button variant="outline" onClick={() => setDialog({ entry: null })}>
                         <Plus className="mr-2 h-4 w-4" />
                         Add {config.singular}
@@ -405,18 +465,17 @@ export function MasterPage({ type }: { type: MasterType }) {
             ) : (
               rows.map((item) => (
                 <TableRow key={item._id}>
-                  <TableCell className="font-medium">{item.name}</TableCell>
-                  {type === "village" && <TableCell>{nameOf(states.items, item.parent)}</TableCell>}
-                  {(type === "state" || type === "village") && (
-                    <TableCell>{nameOf(countries.items, countryIdOf(item))}</TableCell>
-                  )}
-                  {config.child && (
+                  <TableCell className={item.active ? "font-medium" : "font-medium text-muted-foreground"}>{item.name}</TableCell>
+                  {parentType && <TableCell>{nameOf(parents.items, item.parent)}</TableCell>}
+                  {grandType && <TableCell>{nameOf(grands.items, grandIdOf(item))}</TableCell>}
+                  {child && (
                     <TableCell className="text-right tabular-nums">
-                      <Link to={`${config.child.href}?${config.child.param}=${item._id}`} className="link">
-                        {item.childCount ?? 0}
-                      </Link>
+                      <Link to={childLink(item)} className="link">{item.childCount ?? 0}</Link>
                     </TableCell>
                   )}
+                  <TableCell>
+                    {item.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline" className="text-muted-foreground">Inactive</Badge>}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(item.updatedAt)}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
@@ -430,14 +489,18 @@ export function MasterPage({ type }: { type: MasterType }) {
                           <Pencil className="mr-2 h-4 w-4" />
                           Edit
                         </DropdownMenuItem>
-                        {config.child && (
+                        {child && (
                           <DropdownMenuItem asChild>
-                            <Link to={`${config.child.href}?${config.child.param}=${item._id}`}>
+                            <Link to={childLink(item)}>
                               <Database className="mr-2 h-4 w-4" />
-                              View {config.child.plural}
+                              View {child.plural}
                             </Link>
                           </DropdownMenuItem>
                         )}
+                        <DropdownMenuItem onClick={() => setToToggle(item)}>
+                          {item.active ? <PowerOff className="mr-2 h-4 w-4" /> : <Power className="mr-2 h-4 w-4" />}
+                          {item.active ? "Deactivate" : "Activate"}
+                        </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => setToDelete(item)} className="text-destructive focus:text-destructive">
                           <Trash2 className="mr-2 h-4 w-4" />
@@ -475,10 +538,33 @@ export function MasterPage({ type }: { type: MasterType }) {
           toast({ title: message });
           reload();
         }}
-        countries={countries.items}
-        states={states.items}
-        defaults={{ country: countryFilter, state: stateFilter }}
+        parents={parents.items}
+        grands={grands.items}
+        defaults={{ parent: parentFilter, grand: grandFilter }}
       />
+
+      <AlertDialog open={toToggle !== null} onOpenChange={(open) => !open && setToToggle(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {toToggle?.active ? "Deactivate" : "Activate"} “{toToggle?.name}”?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {toToggle?.active
+                ? `It will be hidden from ${config.usedBy}.${
+                    child ? ` Its ${child.plural} will no longer be reachable there either.` : ""
+                  } Existing records keep it, and you can activate it again at any time.`
+                : `It will appear again in ${config.usedBy}.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => toggleActive(toToggle)}>
+              {toToggle?.active ? "Deactivate" : "Activate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
         <AlertDialogContent>
@@ -487,9 +573,9 @@ export function MasterPage({ type }: { type: MasterType }) {
               {blockedChildren ? `“${toDelete?.name}” can’t be deleted yet` : `Delete “${toDelete?.name}”?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {blockedChildren && config.child
-                ? `It still has ${blockedChildren} ${blockedChildren === 1 ? config.child.singular : config.child.plural}. Delete those first.`
-                : "Existing submissions keep the text they were saved with. This cannot be undone."}
+              {blockedChildren && child
+                ? `It still has ${blockedChildren} ${blockedChildren === 1 ? child.singular : child.plural}. Delete those first.`
+                : "Existing records keep the text they were saved with. This cannot be undone."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
