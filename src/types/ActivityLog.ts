@@ -7,6 +7,7 @@ export interface ActivityLog {
   actorType: "user" | "anonymous";
   actorIdentifier?: string;
   actorName?: string;
+  actorEmail?: string;
   actorRole?: string;
   action?: string;
   ipAddress?: string;

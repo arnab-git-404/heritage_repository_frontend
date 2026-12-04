@@ -102,7 +102,7 @@ export default function ActivityLogs() {
   const current = detail || selected;
   const metadata = current ? [
     ["Time", formatTime(current.startedAt || current.createdAt)],
-    ["User", `${identifier(current) || actorName(current)} (${current.actorRole || "-"})`],
+    ["User", `${actorName(current)}${current.actorEmail ? ` <${current.actorEmail}>` : ""} (${current.actorRole || "-"})`], ["User ID", identifier(current) || "-"],
     ["Action", `${current.action || "REQUEST"} / ${current.method}`],
     ["Status", `${current.statusCode} ${outcomes[current.outcome]}`],
     ["Duration", `${current.durationMs} ms`], ["IP Address", current.ipAddress || "-"],
@@ -162,7 +162,7 @@ export default function ActivityLogs() {
                 : !data?.items.length ? <tr><td colSpan={6} className="p-12 text-center text-muted-foreground">No requests found. Change your filters or refresh after using the system.</td></tr>
                 : data.items.map(log => <tr key={log._id} className="group cursor-pointer border-t hover:bg-muted/30" onClick={() => { setDetail(null); setActiveTab(""); setSelected(log); }}>
                   <td className="whitespace-nowrap px-5 py-5 text-muted-foreground"><time dateTime={log.startedAt || log.createdAt}>{formatTime(log.startedAt || log.createdAt)}</time></td>
-                  <td className="px-5 py-5"><p className="max-w-[200px] truncate font-semibold" title={identifier(log)}>{identifier(log) || actorName(log)}</p><p className="mt-1 text-muted-foreground">{log.actorType === "user" ? `${actorName(log)}${log.actorRole ? ` / ${log.actorRole}` : ""}` : "-"}</p></td>
+                  <td className="px-5 py-5"><p className="max-w-[220px] truncate font-semibold" title={identifier(log) ? `User ID ${identifier(log)}` : undefined}>{actorName(log)}</p><p className="mt-1 max-w-[220px] truncate text-muted-foreground" title={log.actorEmail || undefined}>{log.actorType === "user" ? [log.actorEmail, log.actorRole].filter(Boolean).join(" · ") || "-" : "-"}</p></td>
                   <td className="px-5 py-5"><span className={`mr-2 inline-block rounded-md px-2 py-1 text-xs font-bold ${log.method === "PUT" || log.method === "PATCH" ? "bg-tier-restricted/5 text-tier-restricted  " : log.method === "DELETE" ? "bg-destructive/5 text-destructive  " : "bg-tier-public/5 text-tier-public  "}`}>{log.method}</span><span className="font-semibold">{log.action || "REQUEST"}</span></td>
                   <td className="max-w-sm px-5 py-5"><button type="button" className="break-all text-left font-medium group-hover:text-primary focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`View details for ${log.method} ${log.path}`}>{log.path}</button></td>
                   <td className="whitespace-nowrap px-5 py-5"><p className="font-semibold">{log.ipAddress || "-"}</p><p className="mt-1 text-muted-foreground">{log.browser || "Unknown"} / {log.os || "Unknown"} / {log.device || "Unknown"}</p></td>
