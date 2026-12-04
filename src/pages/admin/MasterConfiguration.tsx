@@ -241,7 +241,9 @@ function EntryDialog({ type, entry, open, onClose, onSaved, parents, grands, def
           <DialogHeader>
             <DialogTitle>{entry ? `Edit ${config.singular}` : `Add ${config.singular}`}</DialogTitle>
             <DialogDescription>
-              {entry && parentType ? "The parent can't be changed. To move it, add it under the new parent instead." : config.description}
+              {entry
+                ? `A new name is applied to every record linked to this entry.${parentType ? " The parent can't be changed." : ""}`
+                : config.description}
             </DialogDescription>
           </DialogHeader>
 
@@ -575,7 +577,7 @@ export function MasterPage({ type }: { type: MasterType }) {
             <AlertDialogDescription>
               {blockedChildren && child
                 ? `It still has ${blockedChildren} ${blockedChildren === 1 ? child.singular : child.plural}. Delete those first.`
-                : "Existing records keep the text they were saved with. This cannot be undone."}
+                : "This cannot be undone. An entry already used by submissions or messages can't be deleted; deactivate it instead."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { FilePreview } from "@/components/FilePreview";
 import { cn } from "@/lib/utils";
-import { findByName, useMasterOptions } from "@/lib/masters";
+import { findByName, useMasterOptions, type MasterOption } from "@/lib/masters";
 import {
   AlertCircle, Box, CheckCircle, Eye, EyeOff, FileCheck, FileText, Image as ImageIcon, Info, Lock,
   MapPin, Music, Shield, Upload as UploadIcon, Video, X,
@@ -58,17 +58,30 @@ export const SUBMISSION_STEPS = [
   { title: "Additional Information", icon: Info, description: "Optional supporting documents" },
 ];
 
+/**
+ * Master-list fields hold the chosen entry's id (sent to the server) and its name (for display only;
+ * the server stores the name of the id it resolves).
+ */
 export interface SubmissionFormValues {
+  countryId: string;
   country: string;
+  stateRegionId: string;
   stateRegion: string;
-  tribe: string;
-  clan: string;
+  villageId: string;
   village: string;
+  tribeId: string;
+  tribe: string;
+  clanId: string;
+  clan: string;
+  culturalDomainId: string;
   culturalDomain: string;
+  languageId: string;
+  language: string;
+  keywordIds: string[];
+  keywords: string[];
+  contentWarningIds: string[];
   title: string;
   description: string;
-  keywords: string;
-  language: string;
   culturalSignificance: string;
   recordingYear: string;
   recordingMonth: string;
@@ -100,8 +113,10 @@ export interface ExistingFiles {
 }
 
 export const emptySubmissionForm: SubmissionFormValues = {
-  country: "", stateRegion: "", tribe: "", clan: "", village: "", culturalDomain: "", title: "",
-  description: "", keywords: "", language: "", culturalSignificance: "",
+  countryId: "", country: "", stateRegionId: "", stateRegion: "", villageId: "", village: "",
+  tribeId: "", tribe: "", clanId: "", clan: "", culturalDomainId: "", culturalDomain: "",
+  languageId: "", language: "", keywordIds: [], keywords: [], contentWarningIds: [],
+  title: "", description: "", culturalSignificance: "",
   recordingYear: "", recordingMonth: "", recordingDay: "",
   contentFileType: "audio", contentFile: null,
   consentFileType: "pdf", consentFile: null, consentType: "", consentNames: "", consentDate: "",
@@ -114,6 +129,15 @@ export const emptySubmissionForm: SubmissionFormValues = {
 const isoDate = (value?: string) => (value ? value.slice(0, 10) : "");
 
 export interface EditableSubmission {
+  countryId?: string;
+  stateRegionId?: string;
+  villageId?: string;
+  tribeId?: string;
+  clanId?: string;
+  culturalDomainId?: string;
+  languageId?: string;
+  keywordIds?: string[];
+  contentWarningIds?: string[];
   country?: string;
   stateRegion?: string;
   tribe?: string;
@@ -150,16 +174,26 @@ export function submissionToForm(s: EditableSubmission): SubmissionFormValues {
   const [recordingYear = "", recordingMonth = "", recordingDay = ""] = isoDate(s.dateOfRecording).split("-").filter(Boolean);
   return {
     ...emptySubmissionForm,
+    countryId: s.countryId || "",
     country: s.country || "",
+    stateRegionId: s.stateRegionId || "",
     stateRegion: s.stateRegion || "",
-    tribe: s.tribe || "",
-    clan: s.clan || "",
+    villageId: s.villageId || "",
     village: s.village || "",
+    tribeId: s.tribeId || "",
+    tribe: s.tribe || "",
+    clanId: s.clanId || "",
+    clan: s.clan || "",
+    culturalDomainId: s.culturalDomainId || "",
     culturalDomain: s.culturalDomain || "",
+    languageId: s.languageId || "",
+    language: s.language || "",
+    // Names line up with ids; values saved before linking (no ids) have to be chosen again.
+    keywordIds: s.keywordIds || [],
+    keywords: s.keywordIds?.length && Array.isArray(s.keywords) ? s.keywords : [],
+    contentWarningIds: s.contentWarningIds || [],
     title: s.title || "",
     description: s.description || "",
-    keywords: Array.isArray(s.keywords) ? s.keywords.join(", ") : s.keywords || "",
-    language: s.language || "",
     culturalSignificance: s.culturalSignificance || "",
     recordingYear,
     recordingMonth,
@@ -173,7 +207,7 @@ export function submissionToForm(s: EditableSubmission): SubmissionFormValues {
     consentDuration: s.consent?.duration || "",
     digitalSignature: s.consent?.digitalSignature || "",
     accessTier: s.accessTier || "",
-    contentWarnings: s.contentWarnings || [],
+    contentWarnings: s.contentWarningIds?.length ? s.contentWarnings || [] : [],
     warningOtherText: s.warningOtherText || "",
     backgroundInfo: s.backgroundInfo || "",
   };
@@ -195,13 +229,13 @@ const sizeError = (file: File | null, name: string) =>
 export function stepError(step: number, v: SubmissionFormValues, existing: ExistingFiles = {}): string {
   switch (step) {
     case 1:
-      return !v.country || !v.stateRegion || !v.tribe || !v.culturalDomain || !v.title
+      return !v.countryId || !v.stateRegionId || !v.tribeId || !v.culturalDomainId || !v.title
         ? "Please complete all required fields in this step" : "";
     case 2:
-      return !v.description || !v.keywords ? "Description and keywords are required" : "";
+      return !v.description || v.keywordIds.length === 0 ? "Description and at least one keyword are required" : "";
     case 3:
       if (!v.contentFile && !existing.content) return "Please upload your cultural heritage content";
-      if (v.contentFileType !== "image" && !v.language) return "Please specify the language used";
+      if (v.contentFileType !== "image" && !v.languageId) return "Please choose the language used";
       return sizeError(v.contentFile, "Content file");
     case 4:
       if ((!v.consentFile && !existing.consent) || !v.consentType || !v.consentNames || !v.consentDate
@@ -220,15 +254,17 @@ export function stepError(step: number, v: SubmissionFormValues, existing: Exist
 export function toSubmissionFormData(v: SubmissionFormValues): FormData {
   const body = new FormData();
   const { recordingYear: y, recordingMonth: m, recordingDay: d } = v;
+  // Master-list fields go as ids only; the server looks up their names.
   const text: Record<string, string> = {
-    country: v.country, stateRegion: v.stateRegion, tribe: v.tribe, clan: v.clan, village: v.village,
-    culturalDomain: v.culturalDomain, title: v.title, description: v.description, keywords: v.keywords,
-    language: v.language, dateOfRecording: y && m && d ? `${y}-${m}-${d}` : "",
+    countryId: v.countryId, stateRegionId: v.stateRegionId, villageId: v.villageId, tribeId: v.tribeId,
+    clanId: v.clanId, culturalDomainId: v.culturalDomainId, languageId: v.languageId,
+    keywordIds: JSON.stringify(v.keywordIds), contentWarningIds: JSON.stringify(v.contentWarningIds),
+    title: v.title, description: v.description, dateOfRecording: y && m && d ? `${y}-${m}-${d}` : "",
     culturalSignificance: v.culturalSignificance, contentFileType: v.contentFileType,
     consentFileType: v.consentFileType, consentType: v.consentType, consentNames: v.consentNames,
     consentDate: v.consentDate, permissionType: JSON.stringify(v.permissionType),
     consentDuration: v.consentDuration, digitalSignature: v.digitalSignature, accessTier: v.accessTier,
-    contentWarnings: JSON.stringify(v.contentWarnings), warningOtherText: v.warningOtherText,
+    warningOtherText: v.warningOtherText,
     backgroundInfo: v.backgroundInfo,
   };
   for (const [key, value] of Object.entries(text)) body.append(key, value);
@@ -341,51 +377,69 @@ function OptionSelect({ value, onChange, placeholder, options, className }: {
   );
 }
 
-/** Free text with the master list offered as suggestions (new names are still allowed). */
-function SuggestInput({ id, value, onChange, placeholder, suggestions }: {
-  id: string;
+const NONE = "__none";
+
+/** A master-list choice stored by id. A saved entry missing from the list (e.g. now inactive) stays shown. */
+function IdSelect({ label, value, name, options, onChange, placeholder, optional, disabled }: {
+  label: string;
   value: string;
-  onChange: (value: string) => void;
+  name: string;
+  options: MasterOption[];
+  onChange: (id: string, name: string) => void;
   placeholder: string;
-  suggestions: { _id: string; name: string }[];
+  optional?: boolean;
+  disabled?: boolean;
 }) {
+  const all = value && !options.some((o) => o._id === value)
+    ? [{ _id: value, name: name || "Saved value", parent: null }, ...options]
+    : options;
   return (
-    <>
-      <Input id={id} list={`${id}-options`} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" />
-      <datalist id={`${id}-options`}>
-        {suggestions.map((item) => <option key={item._id} value={item.name} />)}
-      </datalist>
-    </>
+    <Select
+      value={value || (optional ? NONE : "")}
+      onValueChange={(id) => (id === NONE ? onChange("", "") : onChange(id, all.find((o) => o._id === id)?.name ?? ""))}
+      disabled={disabled}
+    >
+      <SelectTrigger aria-label={label}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent className="max-h-72">
+        {optional && <SelectItem value={NONE}>None</SelectItem>}
+        {all.map((o) => <SelectItem key={o._id} value={o._id}>{o.name}</SelectItem>)}
+      </SelectContent>
+    </Select>
   );
 }
 
-/** Keywords as removable chips with suggestions from the keyword master list; stored comma-separated. */
-function KeywordInput({ id, value, onChange, suggestions }: {
+/** Keywords as removable chips, chosen only from the keyword master list. */
+function KeywordPicker({ id, ids, names, options, onChange }: {
   id: string;
-  value: string;
-  onChange: (value: string) => void;
-  suggestions: { _id: string; name: string }[];
+  ids: string[];
+  names: string[];
+  options: MasterOption[];
+  onChange: (ids: string[], names: string[]) => void;
 }) {
   const [draft, setDraft] = useState("");
-  const tags = value.split(",").map((tag) => tag.trim()).filter(Boolean);
-  const has = (tag: string) => tags.some((t) => t.toLowerCase() === tag.toLowerCase());
+  const [missing, setMissing] = useState("");
 
   const add = (raw: string) => {
-    const tag = raw.split(",").join(" ").trim();
-    if (tag && !has(tag)) onChange([...tags, tag].join(", "));
+    if (!raw.trim()) return;
+    const match = findByName(options, raw);
+    if (!match) return setMissing(raw.trim());
+    setMissing("");
     setDraft("");
+    if (!ids.includes(match._id)) onChange([...ids, match._id], [...names, match.name]);
   };
-  const remove = (tag: string) => onChange(tags.filter((t) => t !== tag).join(", "));
+  const remove = (index: number) => onChange(ids.filter((_, i) => i !== index), names.filter((_, i) => i !== index));
 
   return (
     <div className="space-y-2">
-      {tags.length > 0 && (
+      {ids.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Chosen keywords">
-          {tags.map((tag) => (
-            <li key={tag}>
+          {ids.map((keywordId, index) => (
+            <li key={keywordId}>
               <Badge variant="secondary" className="gap-1 pr-1 text-xs normal-case tracking-normal">
-                {tag}
-                <button type="button" onClick={() => remove(tag)} aria-label={`Remove ${tag}`} className="rounded-sm p-0.5 hover:bg-foreground/10">
+                {names[index]}
+                <button type="button" onClick={() => remove(index)} aria-label={`Remove ${names[index]}`} className="rounded-sm p-0.5 hover:bg-foreground/10">
                   <X className="h-3 w-3" />
                 </button>
               </Badge>
@@ -398,28 +452,32 @@ function KeywordInput({ id, value, onChange, suggestions }: {
         list={`${id}-options`}
         value={draft}
         autoComplete="off"
-        placeholder={tags.length ? "Add another keyword" : "Type a keyword and press Enter"}
+        placeholder={ids.length ? "Add another keyword" : "Start typing and choose a keyword"}
+        aria-describedby={`${id}-hint`}
         onChange={(e) => {
           const next = e.target.value;
+          setMissing("");
           // Picking from the suggestion list fires a plain Event rather than an InputEvent.
-          const picked = !(e.nativeEvent instanceof InputEvent) && suggestions.some((s) => s.name === next);
-          if (picked || next.endsWith(",")) add(next);
+          if (!(e.nativeEvent instanceof InputEvent) && findByName(options, next)) add(next);
           else setDraft(next);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
             add(draft);
-          } else if (e.key === "Backspace" && !draft && tags.length) {
-            remove(tags[tags.length - 1]);
+          } else if (e.key === "Backspace" && !draft && ids.length) {
+            remove(ids.length - 1);
           }
         }}
-        onBlur={() => draft.trim() && add(draft)}
       />
       <datalist id={`${id}-options`}>
-        {suggestions.filter((s) => !has(s.name)).map((s) => <option key={s._id} value={s.name} />)}
+        {options.filter((o) => !ids.includes(o._id)).map((o) => <option key={o._id} value={o.name} />)}
       </datalist>
-      <p className="text-xs text-muted-foreground">Press Enter or a comma after each keyword.</p>
+      <p id={`${id}-hint`} className={cn("text-xs", missing ? "text-destructive" : "text-muted-foreground")}>
+        {missing
+          ? `“${missing}” isn't in the keyword list. Choose one of the suggestions, or ask an admin to add it.`
+          : "Choose from the suggestions; press Enter to add."}
+      </p>
     </div>
   );
 }
@@ -449,26 +507,29 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
   onChange: (patch: Partial<SubmissionFormValues>) => void;
   existing?: ExistingFiles;
 }) {
-  const toggle = (field: "permissionType" | "contentWarnings", value: string) =>
+  const toggle = (field: "permissionType", value: string) =>
     onChange({ [field]: v[field].includes(value) ? v[field].filter((x) => x !== value) : [...v[field], value] });
   const text = (field: keyof SubmissionFormValues) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange({ [field]: e.target.value });
 
   const countries = useMasterOptions("country");
-  const countryId = findByName(countries, v.country)?._id;
-  const states = useMasterOptions(countryId ? "state" : null, countryId);
-  const stateId = findByName(states, v.stateRegion)?._id;
-  const villages = useMasterOptions(stateId ? "village" : null, stateId);
+  const states = useMasterOptions(v.countryId ? "state" : null, v.countryId);
+  const villages = useMasterOptions(v.stateRegionId ? "village" : null, v.stateRegionId);
   const tribes = useMasterOptions("tribe");
-  const tribeId = findByName(tribes, v.tribe)?._id;
-  const clans = useMasterOptions(tribeId ? "clan" : null, tribeId);
+  const clans = useMasterOptions(v.tribeId ? "clan" : null, v.tribeId);
   const languages = useMasterOptions("language");
   const domains = useMasterOptions("culturalDomain");
   const keywords = useMasterOptions("keyword");
   const warnings = useMasterOptions("contentWarning");
-  const names = (items: { name: string }[]) => items.map((item) => item.name);
-  // Warnings already on the record stay ticked and visible even if since removed from the list.
-  const warningOptions = [...names(warnings), ...v.contentWarnings.filter((w) => !names(warnings).includes(w))];
+
+  // Warnings already on the record stay ticked and visible even if since deactivated.
+  const savedWarnings = v.contentWarningIds.map((_id, i) => ({ _id, name: v.contentWarnings[i] ?? "", parent: null }));
+  const warningOptions = [...warnings, ...savedWarnings.filter((s) => !warnings.some((w) => w._id === s._id))];
+  const toggleWarning = (option: MasterOption) => {
+    const selected = savedWarnings.filter((s) => s._id !== option._id);
+    const next = v.contentWarningIds.includes(option._id) ? selected : [...savedWarnings, option];
+    onChange({ contentWarningIds: next.map((w) => w._id), contentWarnings: next.map((w) => w.name) });
+  };
   const describesOther = v.contentWarnings.some((w) => w.toLowerCase() === "other");
 
   switch (step) {
@@ -478,35 +539,83 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <div className="grid md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Country <Required /></Label>
-              <OptionSelect value={v.country} onChange={(country) => onChange({ country, stateRegion: "", village: "" })} placeholder="Select country" options={names(countries)} />
+              <IdSelect
+                label="Country"
+                value={v.countryId}
+                name={v.country}
+                options={countries}
+                placeholder="Select country"
+                onChange={(countryId, country) =>
+                  onChange({ countryId, country, stateRegionId: "", stateRegion: "", villageId: "", village: "" })
+                }
+              />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="sf-stateRegion">State / Region <Required /></Label>
-              {states.length > 0 ? (
-                <OptionSelect value={v.stateRegion} onChange={(stateRegion) => onChange({ stateRegion, village: "" })} placeholder="Select state / region" options={names(states)} />
-              ) : (
-                <Input id="sf-stateRegion" value={v.stateRegion} onChange={text("stateRegion")} placeholder="Enter state/region" />
-              )}
+              <Label>State / Region <Required /></Label>
+              <IdSelect
+                label="State / region"
+                value={v.stateRegionId}
+                name={v.stateRegion}
+                options={states}
+                disabled={!v.countryId}
+                placeholder={!v.countryId ? "Select a country first" : states.length ? "Select state / region" : "None set up for this country yet"}
+                onChange={(stateRegionId, stateRegion) => onChange({ stateRegionId, stateRegion, villageId: "", village: "" })}
+              />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="sf-village">Village (Optional)</Label>
-              <SuggestInput id="sf-village" value={v.village} onChange={(village) => onChange({ village })} placeholder="Choose or type a village" suggestions={villages} />
+              <Label>Village (Optional)</Label>
+              <IdSelect
+                label="Village"
+                optional
+                value={v.villageId}
+                name={v.village}
+                options={villages}
+                disabled={!v.stateRegionId}
+                placeholder="Select a state first"
+                onChange={(villageId, village) => onChange({ villageId, village })}
+              />
             </div>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="sf-tribe">Tribe / Community <Required /></Label>
-              <SuggestInput id="sf-tribe" value={v.tribe} onChange={(tribe) => onChange({ tribe })} placeholder="Choose or type a tribe/community" suggestions={tribes} />
+              <Label>Tribe / Community <Required /></Label>
+              <IdSelect
+                label="Tribe / community"
+                value={v.tribeId}
+                name={v.tribe}
+                options={tribes}
+                placeholder="Select tribe / community"
+                onChange={(tribeId, tribe) => onChange({ tribeId, tribe, clanId: "", clan: "" })}
+              />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="sf-clan">Clan / Sub-group (Optional)</Label>
-              <SuggestInput id="sf-clan" value={v.clan} onChange={(clan) => onChange({ clan })} placeholder={v.tribe ? "Choose or type a clan" : "Choose a tribe first for suggestions"} suggestions={clans} />
+              <Label>Clan / Sub-group (Optional)</Label>
+              <IdSelect
+                label="Clan / sub-group"
+                optional
+                value={v.clanId}
+                name={v.clan}
+                options={clans}
+                disabled={!v.tribeId}
+                placeholder="Select a tribe first"
+                onChange={(clanId, clan) => onChange({ clanId, clan })}
+              />
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Not in a list? Ask an administrator to add it under Master &amp; Configuration.
+          </p>
           <Separator />
           <div className="space-y-2">
             <Label>Cultural Domain <Required /></Label>
-            <OptionSelect value={v.culturalDomain} onChange={(culturalDomain) => onChange({ culturalDomain })} placeholder="Select cultural domain" options={names(domains)} />
+            <IdSelect
+              label="Cultural domain"
+              value={v.culturalDomainId}
+              name={v.culturalDomain}
+              options={domains}
+              placeholder="Select cultural domain"
+              onChange={(culturalDomainId, culturalDomain) => onChange({ culturalDomainId, culturalDomain })}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="sf-title">Title of Material <Required /></Label>
@@ -525,7 +634,13 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           </div>
           <div className="space-y-2">
             <Label htmlFor="sf-keywords">Keywords <Required /></Label>
-            <KeywordInput id="sf-keywords" value={v.keywords} onChange={(value) => onChange({ keywords: value })} suggestions={keywords} />
+            <KeywordPicker
+              id="sf-keywords"
+              ids={v.keywordIds}
+              names={v.keywords}
+              options={keywords}
+              onChange={(keywordIds, names) => onChange({ keywordIds, keywords: names })}
+            />
           </div>
           <div className="space-y-2">
             <Label>Date of Recording / Creation (Optional)</Label>
@@ -567,8 +682,15 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           </div>
           {v.contentFileType !== "image" && (
             <div className="space-y-2">
-              <Label htmlFor="sf-language">Language / Dialect <Required /></Label>
-              <SuggestInput id="sf-language" value={v.language} onChange={(language) => onChange({ language })} placeholder="Choose or type a language, e.g. Nagamese" suggestions={languages} />
+              <Label>Language / Dialect <Required /></Label>
+              <IdSelect
+                label="Language / dialect"
+                value={v.languageId}
+                name={v.language}
+                options={languages}
+                placeholder="Select language"
+                onChange={(languageId, language) => onChange({ languageId, language })}
+              />
             </div>
           )}
           <Alert>
@@ -686,7 +808,18 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
           <Separator />
           <div className="space-y-3">
             <Label>Content Warnings (Optional)</Label>
-            <CheckboxGroup prefix="sf-warning" options={warningOptions} selected={v.contentWarnings} onToggle={(value) => toggle("contentWarnings", value)} />
+            <div className="grid md:grid-cols-2 gap-3">
+              {warningOptions.map((option) => (
+                <div key={option._id} className="flex items-center space-x-2 border rounded-sm p-3">
+                  <Checkbox
+                    id={`sf-warning-${option._id}`}
+                    checked={v.contentWarningIds.includes(option._id)}
+                    onCheckedChange={() => toggleWarning(option)}
+                  />
+                  <Label htmlFor={`sf-warning-${option._id}`} className="cursor-pointer flex-1">{option.name}</Label>
+                </div>
+              ))}
+            </div>
             {describesOther && (
               <Input placeholder="Specify other warning" value={v.warningOtherText} onChange={text("warningOtherText")} />
             )}
