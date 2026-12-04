@@ -380,7 +380,7 @@ function OptionSelect({ value, onChange, placeholder, options, className }: {
 const NONE = "__none";
 
 /** A master-list choice stored by id. A saved entry missing from the list (e.g. now inactive) stays shown. */
-function IdSelect({ label, value, name, options, onChange, placeholder, optional, disabled }: {
+export function IdSelect({ label, value, name, options, onChange, placeholder, optional, disabled }: {
   label: string;
   value: string;
   name: string;

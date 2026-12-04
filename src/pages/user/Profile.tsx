@@ -25,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { authFetch } from "@/lib/api";
 import { useMasterOptions } from "@/lib/masters";
+import { IdSelect } from "@/components/submission/SubmissionFields";
 import {
   User,
   Mail,
@@ -41,19 +42,39 @@ import {
   Home,
 } from "lucide-react";
 
-interface UserProfile {
+interface ProfileBase {
   _id: string;
   name: string;
   email: string;
   role?: "Custodian" | "Researcher" | "Contributor" | "Viewer";
-  country?: string;
-  state?: string;
-  tribe?: string;
-  village?: string;
   bio?: string;
   avatar?: string;
   createdAt?: string;
 }
+
+/** Profile location: master-list ids plus their display names. */
+interface Location {
+  countryId: string;
+  country: string;
+  stateRegionId: string;
+  state: string;
+  tribeId: string;
+  tribe: string;
+  villageId: string;
+  village: string;
+}
+type UserProfile = ProfileBase & Partial<Location>;
+
+const locationOf = (u: Partial<Location> | null): Location => ({
+  countryId: u?.countryId || "",
+  country: u?.country || "",
+  stateRegionId: u?.stateRegionId || "",
+  state: u?.state || "",
+  tribeId: u?.tribeId || "",
+  tribe: u?.tribe || "",
+  villageId: u?.villageId || "",
+  village: u?.village || "",
+});
 
 
 const ROLE_TYPES = [
@@ -78,7 +99,6 @@ const ROLE_TYPES = [
 const Profile = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const countries = useMasterOptions("country");
   const { isAuthenticated, logout: ctxLogout } = useAuth();
 
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -90,11 +110,14 @@ const Profile = () => {
   // Edit state
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<string>("");
-  const [editCountry, setEditCountry] = useState("");
-  const [editState, setEditState] = useState("");
-  const [editTribe, setEditTribe] = useState("");
-  const [editVillage, setEditVillage] = useState("");
+  const [loc, setLoc] = useState<Location>(locationOf(null));
   const [editBio, setEditBio] = useState("");
+  const changeLoc = (patch: Partial<Location>) => setLoc((prev) => ({ ...prev, ...patch }));
+
+  const countries = useMasterOptions("country");
+  const states = useMasterOptions(loc.countryId ? "state" : null, loc.countryId);
+  const villages = useMasterOptions(loc.stateRegionId ? "village" : null, loc.stateRegionId);
+  const tribes = useMasterOptions("tribe");
 
   // Fetch Profile
   const fetchProfile = async () => {
@@ -107,10 +130,7 @@ const Profile = () => {
       setUser(data.user);
       setEditName(data.user.name || "");
       setEditRole(data.user.role || "");
-      setEditCountry(data.user.country || "");
-      setEditState(data.user.state || "");
-      setEditTribe(data.user.tribe || "");
-      setEditVillage(data.user.village || "");
+      setLoc(locationOf(data.user));
       setEditBio(data.user.bio || "");
     } catch (error) {
       console.error("Error fetching profile:", error);
@@ -134,10 +154,10 @@ const Profile = () => {
         body: JSON.stringify({
           name: editName,
           role: editRole,
-          country: editCountry,
-          state: editState,
-          tribe: editTribe,
-          village: editVillage,
+          countryId: loc.countryId,
+          stateRegionId: loc.stateRegionId,
+          tribeId: loc.tribeId,
+          villageId: loc.villageId,
           bio: editBio,
         }),
       });
@@ -216,10 +236,7 @@ const Profile = () => {
     if (user) {
       setEditName(user.name || "");
       setEditRole(user.role || "");
-      setEditCountry(user.country || "");
-      setEditState(user.state || "");
-      setEditTribe(user.tribe || "");
-      setEditVillage(user.village || "");
+      setLoc(locationOf(user));
       setEditBio(user.bio || "");
     }
   };
@@ -457,20 +474,17 @@ const Profile = () => {
                       Country
                     </Label>
                     {isEditing ? (
-                      <Select value={editCountry} onValueChange={setEditCountry}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select country" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[editCountry, ...countries.map((c) => c.name).filter((name) => name !== editCountry)]
-                            .filter(Boolean)
-                            .map((name) => (
-                              <SelectItem key={name} value={name}>
-                                {name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
+                      <IdSelect
+                        label="Country"
+                        optional
+                        value={loc.countryId}
+                        name={loc.country}
+                        options={countries}
+                        placeholder="Select country"
+                        onChange={(countryId, country) =>
+                          changeLoc({ countryId, country, stateRegionId: "", state: "", villageId: "", village: "" })
+                        }
+                      />
                     ) : (
                       <div className="text-sm font-medium p-3 border rounded bg-muted/50">
                         {user?.country || "Not set"}
@@ -484,11 +498,15 @@ const Profile = () => {
                       State / Region
                     </Label>
                     {isEditing ? (
-                      <Input
-                        id="state"
-                        value={editState}
-                        onChange={(e) => setEditState(e.target.value)}
-                        placeholder="Enter your state/region"
+                      <IdSelect
+                        label="State / region"
+                        optional
+                        value={loc.stateRegionId}
+                        name={loc.state}
+                        options={states}
+                        disabled={!loc.countryId}
+                        placeholder="Select a country first"
+                        onChange={(stateRegionId, state) => changeLoc({ stateRegionId, state, villageId: "", village: "" })}
                       />
                     ) : (
                       <div className="text-sm font-medium p-3 border rounded bg-muted/50">
@@ -500,11 +518,14 @@ const Profile = () => {
                   <div className="space-y-2">
                     <Label htmlFor="tribe">Tribe / Community</Label>
                     {isEditing ? (
-                      <Input
-                        id="tribe"
-                        value={editTribe}
-                        onChange={(e) => setEditTribe(e.target.value)}
-                        placeholder="Enter your tribe/community"
+                      <IdSelect
+                        label="Tribe / community"
+                        optional
+                        value={loc.tribeId}
+                        name={loc.tribe}
+                        options={tribes}
+                        placeholder="Select tribe / community"
+                        onChange={(tribeId, tribe) => changeLoc({ tribeId, tribe })}
                       />
                     ) : (
                       <div className="text-sm font-medium p-3 border rounded bg-muted/50">
@@ -519,11 +540,15 @@ const Profile = () => {
                       Village / Town
                     </Label>
                     {isEditing ? (
-                      <Input
-                        id="village"
-                        value={editVillage}
-                        onChange={(e) => setEditVillage(e.target.value)}
-                        placeholder="Enter your village/town"
+                      <IdSelect
+                        label="Village / town"
+                        optional
+                        value={loc.villageId}
+                        name={loc.village}
+                        options={villages}
+                        disabled={!loc.stateRegionId}
+                        placeholder="Select a state first"
+                        onChange={(villageId, village) => changeLoc({ villageId, village })}
                       />
                     ) : (
                       <div className="text-sm font-medium p-3 border rounded bg-muted/50">
