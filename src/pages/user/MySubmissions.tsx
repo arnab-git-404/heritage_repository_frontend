@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
+import { type SubmissionDraft, formFromDraft, loadDraft } from "@/lib/submissionDraft";
 import { authFetch } from "@/lib/api";
 import {
   Eye,
@@ -348,7 +349,12 @@ const MySubmissions = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token } = useAuth();
+  const [draft, setDraft] = useState<SubmissionDraft | null>(null);
+
+  useEffect(() => {
+    if (isAuthenticated) loadDraft(token).then(setDraft).catch(() => setDraft(null));
+  }, [isAuthenticated, token]);
 
   // State
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -579,6 +585,21 @@ const MySubmissions = () => {
               </Button>
             </div>
           </div>
+
+          {draft && (
+            <div className="mb-6 flex flex-col gap-3 border border-primary/40 bg-primary/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                <span className="font-semibold">Unfinished submission</span>
+                <span className="text-muted-foreground">
+                  {" "}· {formFromDraft(draft).title || "Untitled"} · saved{" "}
+                  {new Date(draft.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                </span>
+              </p>
+              <Button variant="outline" onClick={() => navigate("/user/dashboard/upload")}>
+                Continue
+              </Button>
+            </div>
+          )}
 
           {/* Stats Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

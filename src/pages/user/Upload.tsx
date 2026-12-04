@@ -1,4 +1,4 @@
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,17 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
@@ -20,11 +31,22 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
+  CloudOff,
+  History,
   Loader2,
   CheckCircle,
 } from "lucide-react";
 import {
+  type SubmissionDraft,
+  discardDraft,
+  existingFromDraft,
+  formFromDraft,
+  loadDraft,
+  saveDraft,
+} from "@/lib/submissionDraft";
+import {
   CONTENT_TYPE_CONFIG,
+  type ExistingFiles,
   SUBMISSION_STEPS,
   SubmissionFields,
   SubmissionFormValues,
@@ -54,6 +76,73 @@ const Upload = () => {
     useState<SubmissionFormValues>(emptySubmissionForm);
   const [ethicsAgreed, setEthicsAgreed] = useState(false);
 
+  // Server-side draft: created when the first step is left, updated on every later step change.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [existing, setExisting] = useState<ExistingFiles>({});
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [resumable, setResumable] = useState<SubmissionDraft | null>(null);
+  const [checkingDraft, setCheckingDraft] = useState(true);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let live = true;
+    loadDraft(token)
+      .then((draft) => live && setResumable(draft))
+      .catch(() => live && setResumable(null))
+      .finally(() => live && setCheckingDraft(false));
+    return () => {
+      live = false;
+    };
+  }, [isAuthenticated, token]);
+
+  const applyDraft = (draft: SubmissionDraft) => {
+    setDraftId(draft._id);
+    setExisting(existingFromDraft(draft));
+    setSavedAt(new Date(draft.updatedAt));
+  };
+
+  const resumeDraft = (draft: SubmissionDraft) => {
+    applyDraft(draft);
+    setValues(formFromDraft(draft));
+    setCurrentStep(Math.min(Math.max(draft.step, 1), LAST_STEP));
+    setResumable(null);
+  };
+
+  const startOver = async (draft: SubmissionDraft) => {
+    try {
+      await discardDraft(token, draft._id);
+      setResumable(null);
+    } catch (error) {
+      toast({
+        title: "Could not discard the draft",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive",
+      });
+    }
+  };
+
+  /** Saves the form (and any newly picked files) to the draft. Returns false when saving failed. */
+  const save = async (step: number) => {
+    setSaving(true);
+    try {
+      const draft = await saveDraft(token, draftId, values, step);
+      applyDraft(draft);
+      // Uploaded files now live on the draft; the form shows them as existing files.
+      setValues((prev) => ({ ...prev, contentFile: null, consentFile: null, translationFile: null, verificationDoc: null }));
+      return true;
+    } catch (error) {
+      toast({
+        title: "Your progress was not saved",
+        description: error instanceof Error ? error.message : "Check your connection and try again",
+        variant: "destructive",
+      });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const showError = (description: string) =>
     toast({
       title: "Please check this step",
@@ -62,13 +151,15 @@ const Upload = () => {
     });
 
   // Any step can be opened; moving forward stops at the first earlier step that is incomplete.
-  const goTo = (target: number) => {
+  // Every move saves the draft first, so leaving the page loses at most the current step.
+  const goTo = async (target: number) => {
     let next = target;
     let error = "";
     for (let step = 1; step < target && !error; step++) {
-      error = stepError(step, values);
+      error = stepError(step, values, existing);
       if (error) next = step;
     }
+    if (next !== currentStep && !(await save(next))) return;
     setCurrentStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (error) showError(error);
@@ -86,13 +177,14 @@ const Upload = () => {
       return;
     }
 
-    if (STEPS.some((_, index) => stepError(index + 1, values))) return goTo(LAST_STEP);
+    if (STEPS.some((_, index) => stepError(index + 1, values, existing))) return goTo(LAST_STEP);
 
     setSubmitting(true);
 
     try {
       const body = toSubmissionFormData(values);
       body.append("ethicsAgreed", "true");
+      if (draftId) body.append("draftId", draftId);
 
       const response = await fetch(
         `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/submissions`,
@@ -305,6 +397,49 @@ const Upload = () => {
   );
 
   const currentStepConfig = STEPS[currentStep - 1];
+  const busy = submitting || saving;
+  const formatSaved = (date: Date) =>
+    date.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+  const resumePrompt = resumable && (
+    <Card className="mb-8">
+      <CardContent className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-4">
+          <History className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <div>
+            <h2 className="text-lg font-semibold">You have an unfinished submission</h2>
+            <p className="text-muted-foreground">
+              {formFromDraft(resumable).title ? `“${formFromDraft(resumable).title}”` : "Untitled"} · saved{" "}
+              {formatSaved(new Date(resumable.updatedAt))} · step {Math.min(resumable.step, LAST_STEP)} of {LAST_STEP}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline">Start over</Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Discard the unfinished submission?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Everything entered so far, including uploaded files, will be deleted. This cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep it</AlertDialogCancel>
+                <AlertDialogAction onClick={() => startOver(resumable)}>Discard and start over</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <Button onClick={() => resumeDraft(resumable)}>
+            Continue where you left off
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="py-10 md:py-14">
@@ -320,6 +455,14 @@ const Upload = () => {
           </p>
         </div>
 
+        {checkingDraft ? (
+          <p className="flex items-center gap-2 py-12 text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Checking for an unfinished submission…
+          </p>
+        ) : resumable ? (
+          resumePrompt
+        ) : (
+        <>
         <nav aria-label="Submission steps" className="mb-8">
           <ol className="grid grid-cols-4 border-b">
             {STEPS.map((step, index) => {
@@ -331,7 +474,7 @@ const Upload = () => {
                   <button
                     type="button"
                     onClick={() => goTo(n)}
-                    disabled={submitting}
+                    disabled={busy}
                     aria-current={current ? "step" : undefined}
                     className={cn(
                       "-mb-px flex h-full w-full items-start gap-3 border-b-2 py-4 pr-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -374,6 +517,7 @@ const Upload = () => {
                 <SubmissionFields
                   step={currentStep}
                   values={values}
+                  existing={existing}
                   onChange={(patch) =>
                     setValues((prev) => ({ ...prev, ...patch }))
                   }
@@ -389,26 +533,37 @@ const Upload = () => {
               type="button"
               variant="outline"
               onClick={() => goTo(Math.max(1, currentStep - 1))}
-              disabled={currentStep === 1 || submitting}
+              disabled={currentStep === 1 || busy}
               size="lg"
             >
               Back
             </Button>
 
+            <p className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex" aria-live="polite">
+              {saving ? (
+                <><Loader2 className="h-4 w-4 animate-spin" /> Saving draft…</>
+              ) : savedAt ? (
+                <><Check className="h-4 w-4" /> Draft saved {formatSaved(savedAt)}</>
+              ) : (
+                <><CloudOff className="h-4 w-4" /> Saved when you continue</>
+              )}
+            </p>
+
             {currentStep < LAST_STEP ? (
               <Button
                 type="button"
                 onClick={() => goTo(currentStep + 1)}
-                disabled={submitting}
+                disabled={busy}
                 size="lg"
               >
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Continue to {STEPS[currentStep].title.toLowerCase()}
-                <ArrowRight className="ml-2 h-4 w-4" />
+                {!saving && <ArrowRight className="ml-2 h-4 w-4" />}
               </Button>
             ) : (
               <Button
                 type="submit"
-                disabled={submitting || !ethicsAgreed}
+                disabled={busy || !ethicsAgreed}
                 size="lg"
               >
                 {submitting ? (
@@ -426,6 +581,8 @@ const Upload = () => {
             )}
           </div>
         </form>
+        </>
+        )}
       </div>
     </div>
   );
