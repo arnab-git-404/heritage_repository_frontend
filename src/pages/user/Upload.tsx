@@ -1,4 +1,5 @@
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent, ReactNode } from "react";
+import { FilePreview } from "@/components/FilePreview";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -287,6 +288,68 @@ const Upload = () => {
     );
   }
 
+  // One block per earlier step: [label, value, full width] fields, then [label, url] files.
+  const summarySections = (): {
+    title: string;
+    fields: [string, ReactNode, boolean?][];
+    files: [string, string | undefined][];
+  }[] => {
+    const v = values;
+    // Date-only strings are UTC midnight; formatting in UTC avoids a day shift.
+    const formatDate = (date: string) =>
+      date && new Date(date).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
+    const { recordingYear: y, recordingMonth: m, recordingDay: d } = v;
+
+    return [
+      {
+        title: SUBMISSION_STEPS[0].title,
+        fields: [
+          ["Title", v.title, true],
+          ["Country", v.country],
+          ["State / Region", v.stateRegion],
+          ["Village", v.village],
+          ["Tribe / Community", v.tribe],
+          ["Clan / Sub-group", v.clan],
+          ["Cultural Domain", v.culturalDomain],
+          ["Description", v.description, true],
+          ["Cultural Significance", v.culturalSignificance, true],
+          ["Keywords", v.keywords.join(", ")],
+          // Only a complete date is submitted (see toSubmissionFormData).
+          ["Date of Recording / Creation", y && m && d ? formatDate(`${y}-${m}-${d}`) : ""],
+        ],
+        files: [],
+      },
+      {
+        title: SUBMISSION_STEPS[1].title,
+        fields: [
+          ["Content Type", CONTENT_TYPE_CONFIG[v.contentFileType].label],
+          ...(v.contentFileType === "image" ? [] : [["Language / Dialect", v.language] as [string, string]]),
+          ["Background Information", v.backgroundInfo, true],
+        ],
+        files: [
+          ["Content File", existing.content],
+          ["Translation File", existing.translation],
+          ["Verification Document", existing.verification],
+        ],
+      },
+      {
+        title: SUBMISSION_STEPS[2].title,
+        fields: [
+          ["Access Tier", <Badge>{v.accessTier || "Not set"}</Badge>],
+          ["Content Warnings", v.contentWarnings.join(", ") || "None"],
+          ...(v.warningOtherText ? [["Other Warning", v.warningOtherText] as [string, string]] : []),
+          ["Consent Type", v.consentType],
+          ["Consent Date", formatDate(v.consentDate)],
+          ["Consenting Person(s)", v.consentNames],
+          ["Permission Type", v.permissionType.join(", ")],
+          ["Duration / Validity", <span className="capitalize">{v.consentDuration || "Not provided"}</span>],
+          ["Digital Signature", v.digitalSignature],
+        ],
+        files: [["Consent Document", existing.consent]],
+      },
+    ];
+  };
+
   const renderReview = () => (
     <div className="space-y-6">
       <Alert className="border-primary">
@@ -297,49 +360,35 @@ const Upload = () => {
         </AlertDescription>
       </Alert>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Submission Summary</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid md:grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="font-semibold mb-1">Title</p>
-              <p className="text-muted-foreground">
-                {values.title || "Not provided"}
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold mb-1">Cultural Domain</p>
-              <p className="text-muted-foreground">
-                {values.culturalDomain || "Not provided"}
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold mb-1">Location</p>
-              <p className="text-muted-foreground">
-                {values.tribe}, {values.stateRegion}, {values.country}
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold mb-1">Content Type</p>
-              <p className="text-muted-foreground">
-                {CONTENT_TYPE_CONFIG[values.contentFileType].label}
-              </p>
-            </div>
-            <div>
-              <p className="font-semibold mb-1">Access Tier</p>
-              <Badge>{values.accessTier || "Not set"}</Badge>
-            </div>
-            <div>
-              <p className="font-semibold mb-1">Consent Type</p>
-              <p className="text-muted-foreground">
-                {values.consentType || "Not provided"}
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {summarySections().map((section) => (
+        <Card key={section.title}>
+          <CardHeader>
+            <CardTitle className="text-lg">{section.title}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <dl className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+              {section.fields.map(([label, value, wide]) => (
+                <div key={label} className={cn("min-w-0", wide && "col-span-full")}>
+                  <dt className="font-semibold mb-1">{label}</dt>
+                  <dd className="whitespace-pre-wrap break-words text-muted-foreground">
+                    {value || "Not provided"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {section.files.map(([label, url]) => (
+              <div key={label} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <p className="font-semibold">{label}</p>
+                {url ? (
+                  <FilePreview url={url} title={label} />
+                ) : (
+                  <p className="text-muted-foreground">Not provided</p>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ))}
 
       <Alert className="border-tier-restricted bg-tier-restricted/5">
         <AlertCircle className="h-4 w-4 text-tier-restricted" />

@@ -6,13 +6,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { FilePreview } from "@/components/FilePreview";
 import { cn } from "@/lib/utils";
 import { findByName, useMasterOptions, type MasterOption } from "@/lib/masters";
 import {
-  Box, CheckCircle, Eye, EyeOff, FileCheck, FileText, Image as ImageIcon,
+  Box, CheckCircle, FileCheck, FileText, Image as ImageIcon,
   MapPin, Music, Shield, Upload as UploadIcon, Video, X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -295,7 +294,7 @@ const choiceCard = (active: boolean) =>
 
 const Required = () => <span className="text-destructive">*</span>;
 
-function FilePicker({ id, label, required, file, onFile, accept, existingUrl, previewType, hint }: {
+function FilePicker({ id, label, required, file, onFile, accept, existingUrl, hint }: {
   id: string;
   label: string;
   required?: boolean;
@@ -303,11 +302,8 @@ function FilePicker({ id, label, required, file, onFile, accept, existingUrl, pr
   onFile: (file: File) => void;
   accept: string;
   existingUrl?: string;
-  /** Show a preview toggle, rendering stored files as this type. */
-  previewType?: string;
   hint?: string;
 }) {
-  const [showPreview, setShowPreview] = useState(false);
   const blobUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
   useEffect(() => () => { if (blobUrl) URL.revokeObjectURL(blobUrl); }, [blobUrl]);
   const previewUrl = blobUrl || existingUrl;
@@ -347,19 +343,7 @@ function FilePicker({ id, label, required, file, onFile, accept, existingUrl, pr
           )}
         </label>
       </div>
-      {previewType !== undefined && previewUrl && (
-        <>
-          <Button type="button" variant="outline" className="w-full" onClick={() => setShowPreview(!showPreview)}>
-            {showPreview ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-            {showPreview ? "Hide Preview" : "Show Preview"}
-          </Button>
-          {showPreview && (
-            <div className="border rounded-sm p-4 bg-muted">
-              <FilePreview url={previewUrl} type={file?.type || previewType} title={label} />
-            </div>
-          )}
-        </>
-      )}
+      {previewUrl && <FilePreview url={previewUrl} title={file?.name ?? label} />}
     </div>
   );
 }
@@ -729,7 +713,6 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
                 onFile={(contentFile) => onChange({ contentFile })}
                 accept={config.accept}
                 existingUrl={existing.content}
-                previewType={v.contentFileType}
                 hint={`Accepted formats: ${config.formats} · Maximum 10MB`}
               />
             </div>
@@ -770,7 +753,6 @@ export function SubmissionFields({ step, values: v, onChange, existing = {} }: {
             onFile={(consentFile) => onChange({ consentFile })}
             accept={CONSENT_FILE_TYPES.find((t) => t.value === v.consentFileType)?.accept ?? "*"}
             existingUrl={existing.consent}
-            previewType={v.consentFileType}
           />
           <div className="grid md:grid-cols-3 gap-4">
             <div className="space-y-2">

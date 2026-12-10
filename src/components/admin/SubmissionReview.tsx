@@ -533,7 +533,7 @@ function ConsentDetails({ consent }: { consent: Submission["consent"] }) {
             <FileCheck className="h-4 w-4" />
             Consent Document ({consent.fileType})
           </span>
-          <FilePreview url={consent.fileUrl} type={consent.fileType} title="Consent Document" />
+          <FilePreview url={consent.fileUrl} title="Consent Document" />
         </div>
       </CardContent>
     </Card>
@@ -584,7 +584,7 @@ function SubmissionDetails({ submission: s }: { submission: Submission }) {
           )}
           <div>
             <h4 className="text-sm font-semibold mb-2">Main Content</h4>
-            <FilePreview url={s.contentUrl} type={s.contentFileType} title="Main Content" />
+            <FilePreview url={s.contentUrl} title="Main Content" />
           </div>
           {s.culturalSignificance && (
             <div>
@@ -614,13 +614,13 @@ function SubmissionDetails({ submission: s }: { submission: Submission }) {
             {s.translationFileUrl && (
               <div>
                 <h4 className="text-sm font-semibold mb-2">Translation</h4>
-                <FilePreview url={s.translationFileUrl} type="text" title="Translation" />
+                <FilePreview url={s.translationFileUrl} title="Translation" />
               </div>
             )}
             {s.verificationDocUrl && (
               <div>
                 <h4 className="text-sm font-semibold mb-2">Verification Document</h4>
-                <FilePreview url={s.verificationDocUrl} type="text" title="Verification" />
+                <FilePreview url={s.verificationDocUrl} title="Verification" />
               </div>
             )}
           </AccordionContent>
