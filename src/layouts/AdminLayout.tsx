@@ -30,6 +30,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import ThemeToggle from "@/components/ThemeToggle";
+import BrandLogo from "@/components/BrandLogo";
 import { useToast } from "@/hooks/use-toast";
 import { websiteUrl } from "@/lib/links";
 import { clearAdminSession, getAdminToken } from "@/lib/adminAuth";
@@ -187,8 +188,10 @@ export default function AdminLayout() {
       <div aria-hidden="true" className="shawl-band h-2 shrink-0" />
       <div className="flex items-start justify-between gap-2 px-6 pb-6 pt-7">
         <Link to="/admin" className="block">
-          <span className="block font-display text-[1.65rem] font-semibold leading-none tracking-tight">Heritage</span>
-          <span className="block font-display text-[1.65rem] font-semibold leading-tight tracking-tight">Repository</span>
+          <BrandLogo className="h-14 max-w-[11rem] bg-white p-1">
+            <span className="block font-display text-[1.65rem] font-semibold leading-none tracking-tight">Heritage</span>
+            <span className="block font-display text-[1.65rem] font-semibold leading-tight tracking-tight">Repository</span>
+          </BrandLogo>
           <span className="eyebrow mt-2 block text-sidebar-foreground/50">Admin console</span>
         </Link>
         <ThemeToggle className="text-sidebar-foreground/60 hover:bg-white/10 hover:text-sidebar-foreground" />
@@ -279,7 +282,7 @@ export default function AdminLayout() {
             </SheetContent>
           </Sheet>
           <Link to="/admin" className="font-display text-xl font-semibold">
-            Heritage Repository
+            <BrandLogo className="h-9">Heritage Repository</BrandLogo>
           </Link>
           <span className="eyebrow">Admin</span>
         </div>

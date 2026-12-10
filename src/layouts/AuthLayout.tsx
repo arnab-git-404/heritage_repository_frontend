@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { websiteUrl } from "@/lib/links";
 import ThemeToggle from "@/components/ThemeToggle";
+import BrandLogo from "@/components/BrandLogo";
 
 const principles = [
   ["01", "Consent first", "Every record carries the community's permission and its terms."],
@@ -18,9 +19,11 @@ export default function AuthLayout() {
         <div aria-hidden="true" className="shawl-band h-3" />
         <div className="flex flex-1 flex-col justify-between px-12 py-12 xl:px-16">
           <a href={websiteUrl()} className="font-display text-3xl font-semibold leading-tight">
-            Heritage
-            <br />
-            Repository
+            <BrandLogo className="h-16 max-w-[14rem] bg-white p-2">
+              Heritage
+              <br />
+              Repository
+            </BrandLogo>
           </a>
           <div className="space-y-10">
             <p className="max-w-md font-display text-[2.6rem] font-medium leading-[1.05] tracking-[-0.01em]">
@@ -46,7 +49,7 @@ export default function AuthLayout() {
         <div aria-hidden="true" className="shawl-band h-2 lg:hidden" />
         <header className="flex h-16 items-center justify-between gap-4 px-5 md:px-10">
           <Link to={isAdmin ? "/admin/login" : "/login"} className="font-display text-xl font-semibold lg:invisible">
-            Heritage Repository
+            <BrandLogo>Heritage Repository</BrandLogo>
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <a href={websiteUrl()} className="inline-flex items-center gap-1 hover:text-primary">

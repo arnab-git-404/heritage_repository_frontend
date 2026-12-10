@@ -17,6 +17,7 @@ export interface ApplicationSettings {
   schemaVersion: number;
   version: number;
   smtp: SmtpSettings;
+  logoUrl: string;
   updatedAt: string | null;
   updatedBy: string | null;
 }

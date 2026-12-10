@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { websiteUrl } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
+import BrandLogo from "@/components/BrandLogo";
 
 const pages = [
   { label: "Overview", to: "/user/dashboard", end: true },
@@ -31,8 +32,10 @@ export default function Navigation() {
     <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div aria-hidden="true" className="shawl-band h-2" />
       <nav aria-label="Workspace navigation" className="container flex h-16 items-center justify-between gap-6">
-        <Link to="/user/dashboard" className="flex items-baseline gap-3">
-          <span className="font-display text-[1.4rem] font-semibold tracking-tight md:text-[1.6rem]">Heritage Repository</span>
+        <Link to="/user/dashboard" className="flex items-center gap-3">
+          <BrandLogo>
+            <span className="font-display text-[1.4rem] font-semibold tracking-tight md:text-[1.6rem]">Heritage Repository</span>
+          </BrandLogo>
           <span className="eyebrow hidden xl:inline">Contributor workspace</span>
         </Link>
 
