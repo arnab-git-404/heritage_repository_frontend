@@ -12,7 +12,13 @@ const emptyFilters = { q: "", method: "", outcome: "", action: "", statusCode: "
 const methods = ["POST", "PUT", "PATCH", "DELETE"];
 const fallbackActions = ["LOGIN", "LOGOUT", "REGISTER", "FORGOT_PASSWORD", "RESET_PASSWORD", "REFRESH_TOKEN", "CREATE", "UPDATE", "DELETE", "UPLOAD", "DOWNLOAD", "VIEW", "APPROVE", "REJECT", "REQUEST"];
 const outcomes = { success: "Success", client_error: "Client error", server_error: "Server error", aborted: "Aborted" };
-const payloadTabs = [["requestBody", "Request Body"], ["queryParams", "Query Params"], ["requestHeaders", "Request Headers"], ["responseBody", "Response"], ["userAgent", "User Agent"]] as const;
+const payloadTabs = [
+  ["requestBody", "Request Body", "The information sent with this action, such as form fields."],
+  ["queryParams", "Query Params", "Search and filter values added to the web address."],
+  ["requestHeaders", "Request Headers", "Technical information the browser sent along with the request."],
+  ["responseBody", "Response", "What the system sent back after handling the request."],
+  ["userAgent", "User Agent", "The browser and device used, exactly as they identified themselves."],
+] as const;
 const selectClass = "h-11 w-full appearance-none rounded-sm border border-input bg-background pl-3 pr-9 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const actorName = (log: ActivityLog) => log.actorName || log.actorId?.name || (log.actorType === "user" ? "Deleted account" : "Anonymous");
 const identifier = (log: ActivityLog) => log.actorIdentifier || log.actorId?._id || "";
@@ -182,8 +188,10 @@ export default function ActivityLogs() {
             <p className="break-all text-sm text-muted-foreground">Request ID: {current?.requestId}</p>
             {detailError && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">{detailError}<Button size="sm" variant="outline" onClick={() => setDetailRefresh(value => value + 1)}>Retry details</Button></div>}
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="h-auto flex-wrap justify-start gap-3 bg-transparent p-0">{payloadTabs.map(([key, label]) => <TabsTrigger key={key} value={key}>{label}</TabsTrigger>)}</TabsList>
-              {payloadTabs.map(([key]) => <TabsContent key={key} value={key} className="mt-4">
+              <p className="mb-2 text-sm font-semibold">More information (select a button to view)</p>
+              <TabsList className="flex gap-2 border-0">{payloadTabs.map(([key, label]) => <TabsTrigger key={key} value={key} className="mb-0 rounded-sm border border-input bg-card px-4 py-2 text-foreground hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">{label}</TabsTrigger>)}</TabsList>
+              {payloadTabs.map(([key, , description]) => <TabsContent key={key} value={key} className="mt-4">
+                <p className="mb-2 text-sm text-muted-foreground">{description}</p>
                 {detailLoading ? <p role="status" className="text-sm text-muted-foreground">Loading details...</p> : detailError ? <p className="text-sm text-muted-foreground">Request details could not be loaded.</p> : <>
                   {key !== "userAgent" && detail?.captureTruncated?.[key] && <p className="mb-2 text-sm text-muted-foreground">This snapshot was shortened to fit the capture limit.</p>}
                   <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-sm border bg-muted/30 p-4 text-sm">{detail?.[key] == null || detail[key] === "" ? "Not captured for this request. Older logs contain metadata only." : typeof detail[key] === "string" ? String(detail[key]) : JSON.stringify(detail[key], null, 2)}</pre>
