@@ -1,208 +1,128 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Menu, User, LogOut, Upload, Home, Compass, Info, UserPlus , LogIn, Mail } from "lucide-react";
-import { AnimatedThemeToggler } from "./ui/animated-theme-toggler";
+import { websiteUrl } from "@/lib/links";
+import { cn } from "@/lib/utils";
+import ThemeToggle from "@/components/ThemeToggle";
+import BrandLogo from "@/components/BrandLogo";
 
-const Navigation = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { isAuthenticated, logout, user } = useAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
+const pages = [
+  { label: "Overview", to: "/user/dashboard", end: true },
+  { label: "Contribute", to: "/user/dashboard/upload" },
+  { label: "My submissions", to: "/user/dashboard/submissions" },
+  { label: "Profile", to: "/user/dashboard/profile" },
+];
 
-  const navItems = [
-    { name: "Home", path: "/", icon: Home },
-    { name: "Explore", path: "/explore", icon: Compass },
-    { name: "About Us", path: "/about-us", icon: Info },
-    { name: "Upload", path: "/user/dashboard/upload", icon: Upload },
-    { name: "Contact", path: "/contact", icon: Mail }
-  ];
+export default function Navigation() {
+  const { logout, user } = useAuth();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    setMobileOpen(false);
-    navigate('/');
-  };
-
-  const handleNavClick = (path: string) => {
-    setMobileOpen(false);
-    navigate(path);
-  };
-
-
+  // Close the mobile menu after navigating, and with Escape.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      {/* <div className=" mx-auto px-4 sm:px-6 lg:px-8"> */}
-      <div className=" container mx-auto px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <div aria-hidden="true" className="shawl-band h-2" />
+      <nav aria-label="Workspace navigation" className="container flex h-16 items-center justify-between gap-6">
+        <Link to="/user/dashboard" className="flex items-center gap-3">
+          <BrandLogo>
+            <span className="font-display text-[1.4rem] font-semibold tracking-tight md:text-[1.6rem]">Heritage Repository</span>
+          </BrandLogo>
+          <span className="eyebrow hidden xl:inline">Contributor workspace</span>
+        </Link>
 
-        <div className="flex h-16 items-center justify-between">
-          {/* Logo */}
-          <Link 
-            to="/" 
-            className="flex items-center space-x-2 hover:opacity-80 transition-opacity"
-          >
-            {/* <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary text-primary-foreground font-bold text-sm">
-              HR
-            </div> */}
-            <h1 className="text-lg md:text-xl font-heading font-bold text-foreground">
-              Heritage<br /> Repository
-            </h1>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-1">
-            {navItems.map((item) => (
-              <Button
-                key={item.path}
-                variant={location.pathname === item.path ? "default" : "ghost"}
-                size="sm"
-                onClick={() => navigate(item.path)}
-                className="text-sm font-medium"
-              >
-                <item.icon className="h-4 w-4 mr-2" />
-                {item.name}
-              </Button>
+        <div className="hidden items-center gap-7 md:flex">
+          <ul className="flex items-center gap-6">
+            {pages.map((page) => (
+              <li key={page.to}>
+                <NavLink
+                  to={page.to}
+                  end={page.end}
+                  className={({ isActive }) =>
+                    cn(
+                      "text-[0.95rem] underline-offset-[10px] transition-colors hover:text-primary",
+                      isActive && "underline decoration-primary decoration-2",
+                    )
+                  }
+                >
+                  {page.label}
+                </NavLink>
+              </li>
             ))}
-          </div>
-
-          {/* Desktop Right Actions */}
-          <div className="hidden md:flex items-center space-x-4">
-            {/* Theme Toggle */}
-           <AnimatedThemeToggler />
-
-            {/* User Menu or Sign Up */}
-            {isAuthenticated ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="relative">
-                    <User className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>
-                    <div className="flex flex-col space-y-1">
-                      <p className="text-sm font-medium">{user?.name || 'User'}</p>
-                      <p className="text-xs text-muted-foreground">{user?.email}</p>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate('/user/dashboard')}>
-                    <User className="h-4 w-4 mr-2" />
-                    Dashboard
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/user/dashboard/upload')}>
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload Content
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="text-destructive">
-                    <LogOut className="h-4 w-4 mr-2" />
-                    Logout
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => navigate('/login')}
-              >
-                <LogIn className="h-4 w-4 mr-2" />
-                Login
-              </Button>
-            )}
-          </div>
-
-          {/* Mobile Menu */}
-          <div className="flex md:hidden items-center space-x-2">
-            {/* Mobile Theme Toggle */}
-           <AnimatedThemeToggler />
-
-            {/* Mobile Menu Trigger */}
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <Menu className="h-5 w-5" />
-                  <span className="sr-only">Open menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-[300px] sm:w-[400px]">
-                <SheetHeader>
-                  <SheetTitle>Menu</SheetTitle>
-                </SheetHeader>
-                <div className="flex flex-col space-y-4 mt-8">
-                  {/* User Info (if authenticated) */}
-                  {isAuthenticated && user && (
-                    <div className="flex items-center space-x-3 p-4 border-2 rounded-xl">
-                      <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary text-primary-foreground font-bold">
-                        {user.name?.charAt(0).toUpperCase() || 'U'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{user?.name}</p>
-                        <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Navigation Links */}
-                  <div className="space-y-1">
-                    {navItems.map((item) => (
-                      <Button
-                        key={item.path}
-                        variant={location.pathname === item.path ? "default" : "ghost"}
-                        className="w-full justify-start"
-                        onClick={() => handleNavClick(item.path)}
-                      >
-                        <item.icon className="h-4 w-4 mr-3" />
-                        {item.name}
-                      </Button>
-                    ))}
-                  </div>
-
-                  {/* Auth Actions */}
-                  <div className="pt-4 border-t space-y-2">
-                    {isAuthenticated ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          className="w-full justify-start"
-                          onClick={() => handleNavClick('/user/dashboard')}
-                        >
-                          <User className="h-4 w-4 mr-3" />
-                          Dashboard
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          className="w-full justify-start text-destructive hover:text-destructive"
-                          onClick={handleLogout}
-                        >
-                          <LogOut className="h-4 w-4 mr-3" />
-                          Logout
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="default"
-                        className="w-full"
-                        onClick={() => handleNavClick('/signup')}
-                      >
-                        <UserPlus className="h-4 w-4 mr-2" />
-                        Sign Up
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
+          </ul>
+          <span aria-hidden="true" className="h-5 w-px bg-border" />
+          <div className="flex items-center gap-3">
+            <a href={websiteUrl()} className="inline-flex items-center gap-1 text-[0.95rem] hover:text-primary">
+              Website <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={logout}
+              title={user?.name ? `Signed in as ${user.name}` : undefined}
+              className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-foreground/25 px-3.5 text-sm font-medium transition-colors hover:border-foreground hover:bg-muted"
+            >
+              <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+            <ThemeToggle />
           </div>
         </div>
-      </div>
-    </nav>
-  );
-};
 
-export default Navigation;
+        <div className="flex items-center gap-1 md:hidden">
+          <ThemeToggle />
+          <button
+            type="button"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            aria-controls="workspace-menu"
+            className="rounded-sm p-2 hover:bg-muted"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </nav>
+
+      <div id="workspace-menu" hidden={!open} className="border-t bg-background md:hidden">
+        {user?.name && <p className="container eyebrow pt-5">Signed in as {user.name}</p>}
+        <ul className="container divide-y">
+          {pages.map((page, index) => (
+            <li key={page.to}>
+              <NavLink
+                to={page.to}
+                end={page.end}
+                className="flex items-baseline gap-4 py-4 font-display text-3xl aria-[current=page]:text-primary"
+              >
+                <span className="font-body text-xs text-muted-foreground">0{index + 1}</span>
+                {page.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+        <div className="container flex gap-3 pb-6 pt-2">
+          <a
+            href={websiteUrl()}
+            className="flex h-11 flex-1 items-center justify-center rounded-sm border border-foreground/70 text-sm font-medium"
+          >
+            Public website
+          </a>
+          <button
+            type="button"
+            onClick={logout}
+            className="flex h-11 flex-1 items-center justify-center rounded-sm bg-foreground text-sm font-medium text-background"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
+import { type SubmissionDraft, formFromDraft, loadDraft } from "@/lib/submissionDraft";
 import { authFetch } from "@/lib/api";
 import {
   Eye,
@@ -108,17 +109,17 @@ interface StatsData {
 const STATUS_CONFIG = {
   pending: {
     icon: Clock,
-    className: "bg-yellow-100 text-yellow-800 border-yellow-300",
+    className: "bg-tier-restricted/10 text-tier-restricted border-tier-restricted/30",
     label: "PENDING",
   },
   approved: {
     icon: CheckCircle2,
-    className: "bg-green-100 text-green-800 border-green-300",
+    className: "bg-tier-public/10 text-tier-public border-tier-public/30",
     label: "APPROVED",
   },
   rejected: {
     icon: XCircle,
-    className: "bg-red-100 text-red-800 border-red-300",
+    className: "bg-destructive/10 text-destructive border-destructive/30",
     label: "REJECTED",
   },
 } as const;
@@ -186,7 +187,7 @@ const StatsCard = ({
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground">{title}</p>
-          <p className={`text-2xl font-bold ${className}`}>{value}</p>
+          <p className={`font-display text-4xl font-medium tabular-nums ${className}`}>{value}</p>
         </div>
         <Icon className={`h-8 w-8 opacity-50 ${className}`} />
       </div>
@@ -348,7 +349,12 @@ const MySubmissions = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token } = useAuth();
+  const [draft, setDraft] = useState<SubmissionDraft | null>(null);
+
+  useEffect(() => {
+    if (isAuthenticated) loadDraft(token).then(setDraft).catch(() => setDraft(null));
+  }, [isAuthenticated, token]);
 
   // State
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -528,7 +534,7 @@ const MySubmissions = () => {
   // MAIN RENDER
   // ============================================
   return (
-    <div className="min-h-screen py-8 bg-gradient-to-b from-background to-muted/20">
+    <div className="py-10 md:py-14">
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
         <div className="mb-8">
@@ -543,7 +549,8 @@ const MySubmissions = () => {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Dashboard
               </Button>
-              <h1 className="text-3xl font-bold">My Submissions</h1>
+              <p className="eyebrow mb-2">Contributor workspace</p>
+              <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">My submissions</h1>
               <p className="text-muted-foreground">
                 Manage and track your cultural heritage submissions
               </p>
@@ -572,6 +579,21 @@ const MySubmissions = () => {
             </div>
           </div>
 
+          {draft && (
+            <div className="mb-6 flex flex-col gap-3 border border-primary/40 bg-primary/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                <span className="font-semibold">Unfinished submission</span>
+                <span className="text-muted-foreground">
+                  {" "}· {formFromDraft(draft).title || "Untitled"} · saved{" "}
+                  {new Date(draft.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                </span>
+              </p>
+              <Button variant="outline" onClick={() => navigate("/user/dashboard/upload")}>
+                Continue
+              </Button>
+            </div>
+          )}
+
           {/* Stats Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <StatsCard title="Total" value={stats.total} icon={FileText} />
@@ -579,19 +601,19 @@ const MySubmissions = () => {
               title="Approved"
               value={stats.approved}
               icon={CheckCircle2}
-              className="text-green-600"
+              className="text-tier-public"
             />
             <StatsCard
               title="Pending"
               value={stats.pending}
               icon={Clock}
-              className="text-yellow-600"
+              className="text-tier-restricted"
             />
             <StatsCard
               title="Rejected"
               value={stats.rejected}
               icon={XCircle}
-              className="text-red-600"
+              className="text-destructive"
             />
           </div>
         </div>
@@ -722,7 +744,7 @@ const MySubmissions = () => {
                               {hasPendingAmendment && (
                                 <Badge
                                   variant="outline"
-                                  className="bg-blue-50 text-blue-700 border-blue-300 text-xs"
+                                  className="bg-muted text-foreground border-foreground/20 text-xs"
                                 >
                                   Amendment Pending
                                 </Badge>

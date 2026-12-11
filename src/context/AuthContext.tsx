@@ -36,7 +36,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Fetch user data
   const fetchUser = useCallback(async (authToken: string) => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/me`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/me`, {
         headers: { Authorization: `Bearer ${authToken}` },
         credentials: 'include',
       });
@@ -65,15 +65,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      const isValid = await fetchUser(token);
-      
-      if (!isValid) {
-        const currentPath = window.location.pathname;
-        if (currentPath !== '/login' && currentPath !== '/signup' && currentPath !== '/admin/login') {
-          window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
-        }
-      }
-      
+      // Route guards handle expired sessions. Account recovery and website
+      // redirects must remain reachable even when an old token is invalid.
+      await fetchUser(token);
+
       setIsLoading(false);
     };
 
@@ -86,7 +81,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     const success = await fetchUser(newToken);
     if (success) {
-      window.location.href = '/user/dashboard';
+      const redirect = new URLSearchParams(window.location.search).get('redirect');
+      const safeRedirect = redirect && /^\/(?:user\/dashboard(?:\/|$)|admin(?:\/|$))/.test(redirect) && !redirect.includes('\\')
+        ? redirect : '/user/dashboard';
+      window.location.assign(safeRedirect);
     } else {
       toast({
         title: 'Login Failed',
@@ -99,7 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = useCallback(async () => {
     try {
       if (token) {
-        await fetch('/api/auth/logout', {
+        await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/logout`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
           credentials: 'include',
@@ -111,7 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToken(null);
       setUser(null);
       localStorage.removeItem('auth_token');
-      window.location.href = '/';
+      window.location.href = '/login';
     }
   }, [token]);
 
@@ -123,7 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-foreground/60"></div>
       </div>
     );
   }

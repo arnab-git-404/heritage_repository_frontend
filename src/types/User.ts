@@ -8,6 +8,10 @@ export interface User {
   state?: string;
   tribe?: string;
   village?: string;
+  countryId?: string | null;
+  stateRegionId?: string | null;
+  tribeId?: string | null;
+  villageId?: string | null;
   bio?: string;
   createdAt: string;
   updatedAt?: string;

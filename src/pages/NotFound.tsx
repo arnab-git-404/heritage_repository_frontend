@@ -1,57 +1,34 @@
-import { useLocation, Link, useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
-
 const NotFound = () => {
-  const location = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const isAdminRoute = location.pathname.startsWith("/admin");
+  const isAdmin = pathname.startsWith("/admin");
 
-  useEffect(() => {
-    console.error(
-      "404 Error: User attempted to access non-existent route:",
-      location.pathname
-    );
-  }, [location.pathname]);
-
-  const content = (
-    <div className="flex-1 flex items-center justify-center bg-background px-4">
-      <div className="text-center max-w-md">
-        <h1 className="mb-4 text-6xl font-bold text-primary">404</h1>
-        <p className="mb-2 text-xl text-muted-foreground">
-          Page not found
-        </p>
-        <p className="mb-6 text-sm text-muted-foreground">
-          The page you’re looking for doesn’t exist or was moved.
-        </p>
-
-        <div className="flex gap-3 justify-center">
-          <Button asChild>
-            <Link to={isAdminRoute ? "/admin" : "/"}>
-              Go to {isAdminRoute ? "Admin Dashboard" : "Home"}
-            </Link>
-          </Button>
-
-          <Button variant="outline" onClick={() => navigate(-1)}>
-            Go Back
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-
-  // Admin 404 → NO public navigation/footer
-  if (isAdminRoute) {
-    return <div className="min-h-screen flex flex-col">{content}</div>;
-  }
-
-  // Public 404 → with Navigation & Footer
   return (
-    <div className="min-h-screen flex flex-col">
-
-      {content}
-      </div>
+    <div className="flex min-h-screen flex-col">
+      <div aria-hidden="true" className="shawl-band h-2" />
+      <main className="container flex flex-1 items-center py-16">
+        <div className="max-w-xl space-y-6">
+          <p className="eyebrow">Error 404 · Not in the catalogue</p>
+          <h1 className="text-[clamp(3rem,8vw,6rem)] font-medium leading-[0.95] tracking-[-0.02em]">
+            This page is <em className="font-normal text-primary">missing</em>.
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            The address <code className="break-all bg-muted px-1.5 py-0.5 text-sm text-foreground">{pathname}</code> doesn't exist or has moved.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button asChild size="lg">
+              <Link to={isAdmin ? "/admin" : "/user/dashboard"}>{isAdmin ? "Admin overview" : "Your workspace"}</Link>
+            </Button>
+            <Button variant="outline" size="lg" onClick={() => navigate(-1)}>
+              Go back
+            </Button>
+          </div>
+        </div>
+      </main>
+    </div>
   );
 };
 

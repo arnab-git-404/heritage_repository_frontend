@@ -1,21 +1,26 @@
 import type { Config } from "tailwindcss";
 
+// Mirrors heritage_repository_website/tailwind.config.ts so both clients share one design language.
 export default {
   darkMode: ["class"],
-  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
   prefix: "",
   theme: {
     container: {
       center: true,
-      padding: "2rem",
+      padding: { DEFAULT: "1.25rem", md: "2rem", xl: "2.5rem" },
       screens: {
-        "2xl": "1400px",
+        "2xl": "1360px",
       },
     },
     extend: {
       fontFamily: {
-        heading: ['Merriweather', 'serif'],
-        body: ['Poppins', 'sans-serif'],
+        display: ['"EB Garamond"', "Georgia", "serif"],
+        heading: ['"EB Garamond"', "Georgia", "serif"],
+        body: ['"EB Garamond"', "Georgia", "serif"],
+        sans: ['"EB Garamond"', "Georgia", "serif"],
+        // Small spaced-capital labels only (.eyebrow); Garamond capitals blur at that size.
+        label: ["Manrope", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -51,28 +56,29 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        tier: {
+          public: "hsl(var(--tier-public))",
+          restricted: "hsl(var(--tier-restricted))",
+          sacred: "hsl(var(--tier-sacred))",
+        },
+        sidebar: {
+          DEFAULT: "hsl(var(--sidebar))",
+          foreground: "hsl(var(--sidebar-foreground))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        md: "var(--radius)",
+        sm: "var(--radius)",
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
         },
       },
       animation: {

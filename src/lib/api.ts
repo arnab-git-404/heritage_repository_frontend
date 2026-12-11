@@ -27,13 +27,14 @@ export async function authFetch(url: string, options: RequestInit = {}) {
 
     // Handle 401 Unauthorized
     if (response.status === 401) {
-      // Try to refresh token
-      const refreshResponse = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+      // Try to refresh the token; the API reads it from the Authorization header.
+      const refreshResponse = token ? await fetch(`${API_BASE_URL}/api/auth/refresh-token`, {
         method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
         credentials: 'include',
-      });
+      }) : null;
 
-      if (refreshResponse.ok) {
+      if (refreshResponse?.ok) {
         const data = await refreshResponse.json();
         if (data.token) {
           localStorage.setItem('auth_token', data.token);
@@ -44,13 +45,13 @@ export async function authFetch(url: string, options: RequestInit = {}) {
             headers,
             credentials: 'include',
           });
-          return retryResponse;
+          if (retryResponse.status !== 401) return retryResponse;
         }
       }
 
       // If refresh fails, redirect to login
       localStorage.removeItem('auth_token');
-      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
       throw new Error('Session expired. Please log in again.');
     }
 
@@ -74,25 +75,3 @@ export async function authFetch(url: string, options: RequestInit = {}) {
     throw error;
   }
 }
-
-// Helper function for GET requests
-export async function get(url: string, options: RequestInit = {}) {
-  const response = await authFetch(url, { ...options, method: 'GET' });
-  return response.json();
-}
-
-// Helper function for POST requests
-export async function post(url: string, data: any, options: RequestInit = {}) {
-  const isFormData = data instanceof FormData;
-  const body = isFormData ? data : JSON.stringify(data);
-  
-  const response = await authFetch(url, {
-    ...options,
-    method: 'POST',
-    body,
-  });
-  
-  return response.json();
-}
-
-// Add other HTTP methods as needed (PUT, DELETE, etc.)

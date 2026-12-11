@@ -20,6 +20,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { authFetch } from "@/lib/api";
 import { EditSubmissionModal } from "@/components/EditSubmissionModal";
+import { FilePreview } from "@/components/FilePreview";
 import {
   ArrowLeft,
   Calendar,
@@ -35,9 +36,7 @@ import {
   XCircle,
   Clock,
   AlertTriangle,
-  User,
   Tag,
-  Languages,
   Info,
 } from "lucide-react";
 
@@ -135,124 +134,10 @@ const SubmissionDetail = () => {
         description: error.message || "Failed to load submission details",
         variant: "destructive",
       });
-      navigate("/user/dashboard/profile");
+      navigate("/user/dashboard/submissions");
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleEditSuccess = () => {
-    fetchSubmissionDetail();
-    toast({
-      title: "Amendment Requested",
-      description: "Your changes have been submitted for admin review",
-    });
-  };
-
-  const renderFilePreview = (url: string, type: string, title: string = "File") => {
-    if (!url) {
-      return (
-        <div className="flex items-center justify-center p-8 bg-muted/20 rounded text-muted-foreground">
-          <AlertTriangle className="h-5 w-5 mr-2" />
-          {title} not available
-        </div>
-      );
-    }
-
-    const isImage = type === "image" || /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-    const isVideo = type === "video" || /\.(mp4|webm|mov)$/i.test(url);
-    const isAudio = type === "audio" || /\.(mp3|wav|ogg)$/i.test(url);
-    const isPdf = type === "text" || /\.pdf$/i.test(url);
-
-    if (isImage) {
-      return (
-        <img
-          src={url}
-          alt={title}
-          className="w-full max-h-96 object-contain rounded-lg cursor-pointer hover:opacity-90 transition"
-          onClick={() => window.open(url, "_blank")}
-        />
-      );
-    }
-
-    if (isVideo) {
-      return (
-        <video src={url} controls className="w-full max-h-96 rounded-lg">
-          Your browser does not support the video tag.
-        </video>
-      );
-    }
-
-    if (isAudio) {
-      return (
-        <audio src={url} controls className="w-full">
-          Your browser does not support the audio tag.
-        </audio>
-      );
-    }
-
-    if (isPdf) {
-      return (
-        <div className="space-y-4">
-          <div className="border rounded-lg overflow-hidden bg-gray-50">
-            <iframe
-              src={`${url}#toolbar=1&navpanes=0&scrollbar=1`}
-              className="w-full h-[500px] border-0"
-              title={title}
-            />
-          </div>
-          <div className="flex gap-2 justify-center">
-            <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank")}>
-              <Eye className="h-4 w-4 mr-2" />
-              Open in New Tab
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = `${title}.pdf`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-              }}
-            >
-              <Download className="h-4 w-4 mr-2" />
-              Download
-            </Button>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className="flex flex-col items-center gap-4 p-8 bg-muted/20 rounded-lg">
-        <FileText className="h-12 w-12 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">{title}</p>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank")}>
-            <Eye className="h-4 w-4 mr-2" />
-            View
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = title;
-              document.body.appendChild(link);
-              link.click();
-              document.body.removeChild(link);
-            }}
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Download
-          </Button>
-        </div>
-      </div>
-    );
   };
 
   const formatDate = (dateString?: string) => {
@@ -284,9 +169,9 @@ const SubmissionDetail = () => {
             <CardDescription>The submission you're looking for doesn't exist.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate("/user/dashboard/profile")}>
+            <Button onClick={() => navigate("/user/dashboard/submissions")}>
               <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Profile
+              Back to submissions
             </Button>
           </CardContent>
         </Card>
@@ -299,13 +184,13 @@ const SubmissionDetail = () => {
   const isRejected = submission.status === "rejected";
 
   return (
-    <div className="min-h-screen py-8">
-      <div className="px-4 mx-auto max-w-6xl space-y-6">
+    <div className="py-10 md:py-14">
+      <div className="container max-w-6xl space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <Button variant="ghost" onClick={() => navigate("/user/dashboard/profile")}>
+          <Button variant="ghost" onClick={() => navigate("/user/dashboard/submissions")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Profile
+            Back to submissions
           </Button>
           <div className="flex items-center gap-2">
             {canEdit && (
@@ -359,8 +244,8 @@ const SubmissionDetail = () => {
 
         {/* Status Alerts */}
         {isPending && (
-          <Alert className="border-yellow-500 bg-yellow-50">
-            <Clock className="h-4 w-4 text-yellow-600" />
+          <Alert className="border-tier-restricted bg-tier-restricted/5">
+            <Clock className="h-4 w-4 text-tier-restricted" />
             <AlertTitle>Awaiting Initial Approval</AlertTitle>
             <AlertDescription>
               Your submission is pending admin review. You cannot make changes until it's approved.
@@ -369,8 +254,8 @@ const SubmissionDetail = () => {
         )}
 
         {isRejected && (
-          <Alert className="border-red-500 bg-red-50">
-            <XCircle className="h-4 w-4 text-red-600" />
+          <Alert className="border-destructive bg-destructive/5">
+            <XCircle className="h-4 w-4 text-destructive" />
             <AlertTitle>Submission Rejected</AlertTitle>
             <AlertDescription>
               {submission.rejectionReason || "No reason provided"}
@@ -379,8 +264,8 @@ const SubmissionDetail = () => {
         )}
 
         {submission.amendmentStatus?.pending && (
-          <Alert className="border-blue-500 bg-blue-50">
-            <Clock className="h-4 w-4 text-blue-600" />
+          <Alert className="border-foreground/60 bg-muted">
+            <Clock className="h-4 w-4 text-primary" />
             <AlertTitle>Amendment Pending Review</AlertTitle>
             <AlertDescription>
               <p className="font-semibold">
@@ -396,8 +281,8 @@ const SubmissionDetail = () => {
 
         {submission.amendmentStatus?.latestRejected &&
           !submission.amendmentStatus.pending && (
-            <Alert className="border-red-500 bg-red-50">
-              <XCircle className="h-4 w-4 text-red-600" />
+            <Alert className="border-destructive bg-destructive/5">
+              <XCircle className="h-4 w-4 text-destructive" />
               <AlertTitle>Previous Amendment Rejected</AlertTitle>
               <AlertDescription>
                 <p>
@@ -416,40 +301,194 @@ const SubmissionDetail = () => {
           )}
 
         {/* Main Content */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Content Preview - Full Width on Mobile, 2 cols on Desktop */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Content Preview
-              </CardTitle>
-              <CardDescription>
-                {submission.contentFileType.toUpperCase()} file
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {renderFilePreview(
-                submission.contentUrl,
-                submission.contentFileType,
-                submission.title
-              )}
-
-              {/* Stats */}
-              {submission.status === "approved" && (
-                <div className="flex gap-4 mt-4 pt-4 border-t">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Eye className="h-4 w-4" />
-                    <span>{submission.views || 0} views</span>
+        <div className="grid items-start gap-6 lg:grid-cols-3">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <FileText className="h-5 w-5" />
+                      Content File
+                    </CardTitle>
+                    <CardDescription>{submission.contentFileType.toUpperCase()} file</CardDescription>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Download className="h-4 w-4" />
-                    <span>{submission.downloads || 0} downloads</span>
-                  </div>
+                  <FilePreview url={submission.contentUrl} title={submission.title} />
                 </div>
+
+                {/* Stats */}
+                {submission.status === "approved" && (
+                  <div className="flex gap-4 mt-4 pt-4 border-t">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Eye className="h-4 w-4" />
+                      <span>{submission.views || 0} views</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Download className="h-4 w-4" />
+                      <span>{submission.downloads || 0} downloads</span>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Detailed Information */}
+            <Accordion type="single" collapsible defaultValue="details" className="w-full">
+              {/* Details */}
+              <AccordionItem value="details">
+                <AccordionTrigger className="text-lg font-semibold">
+                  <div className="flex items-center gap-2">
+                    <Info className="h-5 w-5" />
+                    Detailed Information
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-4 pt-4">
+                  {submission.keywords && submission.keywords.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                        <Tag className="h-4 w-4" />
+                        Keywords
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {submission.keywords.map((keyword, idx) => (
+                          <Badge key={idx} variant="secondary">
+                            {keyword}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {submission.culturalSignificance && (
+                    <div>
+                      <h4 className="text-sm font-semibold mb-2">Cultural Significance</h4>
+                      <p className="text-sm text-muted-foreground">
+                        {submission.culturalSignificance}
+                      </p>
+                    </div>
+                  )}
+
+                  {submission.backgroundInfo && (
+                    <div>
+                      <h4 className="text-sm font-semibold mb-2">Background Information</h4>
+                      <p className="text-sm text-muted-foreground">{submission.backgroundInfo}</p>
+                    </div>
+                  )}
+
+                  {submission.contentWarnings && submission.contentWarnings.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 text-tier-restricted" />
+                        Content Warnings
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {submission.contentWarnings.map((warning, idx) => (
+                          <Badge key={idx} variant="outline" className="text-tier-restricted">
+                            {warning}
+                          </Badge>
+                        ))}
+                      </div>
+                      {submission.warningOtherText && (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          {submission.warningOtherText}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+
+              {/* Consent */}
+              <AccordionItem value="consent">
+                <AccordionTrigger className="text-lg font-semibold">
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-5 w-5 text-primary" />
+                    Consent Documentation
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="pt-4">
+                  <Card className="border-2 border-foreground/20 bg-muted">
+                    <CardContent className="pt-6 space-y-4">
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="font-semibold">Type:</span>
+                          <p className="text-muted-foreground">{submission.consent.consentType}</p>
+                        </div>
+                        <div>
+                          <span className="font-semibold">Date:</span>
+                          <p className="text-muted-foreground">
+                            {formatDate(submission.consent.consentDate)}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="font-semibold">Provider:</span>
+                          <p className="text-muted-foreground">{submission.consent.consentNames}</p>
+                        </div>
+                        <div>
+                          <span className="font-semibold">Duration:</span>
+                          <p className="text-muted-foreground">{submission.consent.duration}</p>
+                        </div>
+                      </div>
+
+                      {submission.consent.permissionType &&
+                        submission.consent.permissionType.length > 0 && (
+                          <div>
+                            <span className="font-semibold text-sm">Permissions:</span>
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              {submission.consent.permissionType.map((permission, idx) => (
+                                <Badge key={idx} variant="outline" className="bg-card">
+                                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                                  {permission}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {submission.consent.digitalSignature && (
+                        <div>
+                          <span className="font-semibold text-sm">Digital Signature:</span>
+                          <p className="text-xs font-mono bg-card p-2 rounded mt-1">
+                            {submission.consent.digitalSignature}
+                          </p>
+                        </div>
+                      )}
+
+                      <Separator />
+
+                      <div>
+                        <span className="font-semibold text-sm mb-3 block">Consent Document</span>
+                        <FilePreview url={submission.consent.fileUrl} title="Consent Document" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </AccordionContent>
+              </AccordionItem>
+
+              {/* Additional Files */}
+              {(submission.translationFileUrl || submission.verificationDocUrl) && (
+                <AccordionItem value="additional">
+                  <AccordionTrigger className="text-lg font-semibold">
+                    Additional Documents
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-4 pt-4">
+                    {submission.translationFileUrl && (
+                      <div>
+                        <h4 className="text-sm font-semibold mb-2">Translation</h4>
+                        <FilePreview url={submission.translationFileUrl} title="Translation" />
+                      </div>
+                    )}
+                    {submission.verificationDocUrl && (
+                      <div>
+                        <h4 className="text-sm font-semibold mb-2">Verification Document</h4>
+                        <FilePreview url={submission.verificationDocUrl} title="Verification" />
+                      </div>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
               )}
-            </CardContent>
-          </Card>
+            </Accordion>
+          </div>
 
           {/* Metadata Sidebar */}
           <div className="space-y-6">
@@ -539,171 +578,6 @@ const SubmissionDetail = () => {
             </Card>
           </div>
         </div>
-
-        {/* Detailed Information */}
-        <Accordion type="single" collapsible defaultValue="details" className="w-full">
-          {/* Details */}
-          <AccordionItem value="details">
-            <AccordionTrigger className="text-lg font-semibold">
-              <div className="flex items-center gap-2">
-                <Info className="h-5 w-5" />
-                Detailed Information
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="space-y-4 pt-4">
-              {submission.keywords && submission.keywords.length > 0 && (
-                <div>
-                  <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                    <Tag className="h-4 w-4" />
-                    Keywords
-                  </h4>
-                  <div className="flex flex-wrap gap-2">
-                    {submission.keywords.map((keyword, idx) => (
-                      <Badge key={idx} variant="secondary">
-                        {keyword}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {submission.culturalSignificance && (
-                <div>
-                  <h4 className="text-sm font-semibold mb-2">Cultural Significance</h4>
-                  <p className="text-sm text-muted-foreground">
-                    {submission.culturalSignificance}
-                  </p>
-                </div>
-              )}
-
-              {submission.backgroundInfo && (
-                <div>
-                  <h4 className="text-sm font-semibold mb-2">Background Information</h4>
-                  <p className="text-sm text-muted-foreground">{submission.backgroundInfo}</p>
-                </div>
-              )}
-
-              {submission.contentWarnings && submission.contentWarnings.length > 0 && (
-                <div>
-                  <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-yellow-600" />
-                    Content Warnings
-                  </h4>
-                  <div className="flex flex-wrap gap-2">
-                    {submission.contentWarnings.map((warning, idx) => (
-                      <Badge key={idx} variant="outline" className="text-yellow-700">
-                        {warning}
-                      </Badge>
-                    ))}
-                  </div>
-                  {submission.warningOtherText && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {submission.warningOtherText}
-                    </p>
-                  )}
-                </div>
-              )}
-            </AccordionContent>
-          </AccordionItem>
-
-          {/* Consent */}
-          <AccordionItem value="consent">
-            <AccordionTrigger className="text-lg font-semibold">
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-blue-600" />
-                Consent Documentation
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="pt-4">
-              <Card className="border-2 border-blue-200 bg-blue-50/50">
-                <CardContent className="pt-6 space-y-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <span className="font-semibold">Type:</span>
-                      <p className="text-muted-foreground">{submission.consent.consentType}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold">Date:</span>
-                      <p className="text-muted-foreground">
-                        {formatDate(submission.consent.consentDate)}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="font-semibold">Provider:</span>
-                      <p className="text-muted-foreground">{submission.consent.consentNames}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold">Duration:</span>
-                      <p className="text-muted-foreground">{submission.consent.duration}</p>
-                    </div>
-                  </div>
-
-                  {submission.consent.permissionType &&
-                    submission.consent.permissionType.length > 0 && (
-                      <div>
-                        <span className="font-semibold text-sm">Permissions:</span>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          {submission.consent.permissionType.map((permission, idx) => (
-                            <Badge key={idx} variant="outline" className="bg-white">
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              {permission}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                  {submission.consent.digitalSignature && (
-                    <div>
-                      <span className="font-semibold text-sm">Digital Signature:</span>
-                      <p className="text-xs font-mono bg-white p-2 rounded mt-1">
-                        {submission.consent.digitalSignature}
-                      </p>
-                    </div>
-                  )}
-
-                  <Separator />
-
-                  <div>
-                    <span className="font-semibold text-sm mb-3 block">Consent Document</span>
-                    {renderFilePreview(
-                      submission.consent.fileUrl,
-                      submission.consent.fileType,
-                      "Consent Document"
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </AccordionContent>
-          </AccordionItem>
-
-          {/* Additional Files */}
-          {(submission.translationFileUrl || submission.verificationDocUrl) && (
-            <AccordionItem value="additional">
-              <AccordionTrigger className="text-lg font-semibold">
-                Additional Documents
-              </AccordionTrigger>
-              <AccordionContent className="space-y-4 pt-4">
-                {submission.translationFileUrl && (
-                  <div>
-                    <h4 className="text-sm font-semibold mb-2">Translation</h4>
-                    {renderFilePreview(submission.translationFileUrl, "text", "Translation")}
-                  </div>
-                )}
-                {submission.verificationDocUrl && (
-                  <div>
-                    <h4 className="text-sm font-semibold mb-2">Verification Document</h4>
-                    {renderFilePreview(
-                      submission.verificationDocUrl,
-                      "text",
-                      "Verification"
-                    )}
-                  </div>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          )}
-        </Accordion>
       </div>
 
       {/* Edit Modal */}
@@ -711,7 +585,7 @@ const SubmissionDetail = () => {
         open={editModalOpen}
         onOpenChange={setEditModalOpen}
         submission={submission}
-        onSuccess={handleEditSuccess}
+        onSuccess={fetchSubmissionDetail}
       />
     </div>
   );

@@ -1,591 +1,153 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { getAdminToken } from "@/lib/adminAuth";
+import { useEffect, useState, type FormEvent } from "react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import {
-  ShieldCheck,
-  KeyRound,
-  Plus,
-  Trash2,
-  Users,
-  Loader2,
-  Save,
-  RotateCcw,
-} from "lucide-react";
 
-interface Permission {
-  _id: string;
-  name: string;
-  description?: string;
+interface Permission { _id: string; name: string; description?: string }
+interface Role { _id: string; name: string; description?: string; permissions: Permission[]; userCount: number }
+
+async function adminRequest(path: string, options: RequestInit = {}) {
+  const token = getAdminToken();
+  const origin = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
+  const response = await fetch(`${origin}/api/admin${path}`, {
+    ...options, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401) throw new Error("Your session has expired. Please sign in again.");
+  if (response.status === 403) throw new Error("Your account does not have permission to manage roles and permissions.");
+  if (!response.ok) throw new Error(data.errors?.[0]?.msg || "Unable to complete this request.");
+  return data;
 }
 
-interface Role {
-  _id: string;
-  name: string;
-  description?: string;
-  permissions: Permission[];
-  userCount: number;
-}
-
-const RolesPermissions = () => {
+export default function RolesPermissions() {
+  const { toast } = useToast();
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  // permissionIds currently checked per role, keyed by role id - lets each
-  // card be edited independently before saving.
-  const [selections, setSelections] = useState<Record<string, Set<string>>>({});
-  const [savingRoleId, setSavingRoleId] = useState<string | null>(null);
-  const [activeRoleId, setActiveRoleId] = useState<string | null>(null);
-
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [newRole, setNewRole] = useState({ name: "", description: "" });
-
-  const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  const navigate = useNavigate();
-  const { toast } = useToast();
-
-  const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-  const getAuthHeaders = () => {
-    const token = localStorage.getItem("adminToken") || localStorage.getItem("auth_token");
-    return {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
-  };
-
-  const handleAuthFailure = (status: number) => {
-    if (status === 401 || status === 403) {
-      navigate("/admin/login", { replace: true });
-      return true;
-    }
-    return false;
-  };
-
-  const fetchAll = async () => {
-    setLoading(true);
-    try {
-      const [rolesRes, permissionsRes] = await Promise.all([
-        fetch(`${API_URL}/api/admin/roles`, { headers: getAuthHeaders() }),
-        fetch(`${API_URL}/api/admin/permissions`, { headers: getAuthHeaders() }),
-      ]);
-
-      if (handleAuthFailure(rolesRes.status) || handleAuthFailure(permissionsRes.status)) return;
-
-      const rolesData = await rolesRes.json();
-      const permissionsData = await permissionsRes.json();
-
-      if (!rolesRes.ok) throw new Error(rolesData?.errors?.[0]?.msg || "Failed to fetch roles");
-      if (!permissionsRes.ok) throw new Error(permissionsData?.errors?.[0]?.msg || "Failed to fetch permissions");
-
-      const fetchedRoles: Role[] = rolesData.roles || [];
-      setRoles(fetchedRoles);
-      setPermissions(permissionsData.permissions || []);
-      setSelections(
-        Object.fromEntries(
-          fetchedRoles.map((role) => [role._id, new Set(role.permissions.map((p) => p._id))])
-        )
-      );
-      setActiveRoleId((prev) =>
-        prev && fetchedRoles.some((r) => r._id === prev) ? prev : fetchedRoles[0]?._id ?? null
-      );
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to load roles & permissions",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [editing, setEditing] = useState<Role | null>(null);
+  const [selected, setSelected] = useState(new Set<string>());
+  const [permissionSearch, setPermissionSearch] = useState("");
+  const [deleting, setDeleting] = useState<Role | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
-    fetchAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    Promise.all([adminRequest("/roles", { signal: controller.signal }), adminRequest("/permissions", { signal: controller.signal })])
+      .then(([roleData, permissionData]) => {
+        if (!controller.signal.aborted) { setRoles(roleData.roles); setPermissions(permissionData.permissions); }
+      })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [refresh]);
 
-  const isDirty = (role: Role) => {
-    const selected = selections[role._id];
-    if (!selected) return false;
-    const original = new Set(role.permissions.map((p) => p._id));
-    if (selected.size !== original.size) return true;
-    for (const id of selected) if (!original.has(id)) return true;
-    return false;
-  };
+  function editPermissions(role: Role) {
+    setEditing(role);
+    setSelected(new Set(role.permissions.map(permission => permission._id)));
+    setPermissionSearch("");
+    setActionError("");
+  }
 
-  const togglePermission = (roleId: string, permissionId: string, checked: boolean) => {
-    setSelections((prev) => {
-      const next = new Set(prev[roleId] || []);
-      if (checked) next.add(permissionId);
-      else next.delete(permissionId);
-      return { ...prev, [roleId]: next };
-    });
-  };
-
-  const resetSelections = (role: Role) => {
-    setSelections((prev) => ({ ...prev, [role._id]: new Set(role.permissions.map((p) => p._id)) }));
-  };
-
-  const handleSave = async (role: Role) => {
-    setSavingRoleId(role._id);
+  async function createRole(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setActionError("");
     try {
-      const permissionIds = Array.from(selections[role._id] || []);
-      const response = await fetch(`${API_URL}/api/admin/roles/${role._id}/permissions`, {
-        method: "PATCH",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ permissionIds }),
-      });
-
-      if (handleAuthFailure(response.status)) return;
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to update role");
-
-      setRoles((prev) => prev.map((r) => (r._id === role._id ? { ...r, permissions: data.role.permissions } : r)));
-      toast({ title: "Saved", description: `Updated permissions for ${role.name}` });
-    } catch (error: any) {
-      toast({ title: "Error", description: error.message || "Failed to update role", variant: "destructive" });
-    } finally {
-      setSavingRoleId(null);
-    }
-  };
-
-  const handleCreateRole = async () => {
-    if (!newRole.name.trim()) {
-      toast({ title: "Error", description: "Role name is required", variant: "destructive" });
-      return;
-    }
-    setCreating(true);
-    try {
-      const response = await fetch(`${API_URL}/api/admin/roles`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify(newRole),
-      });
-
-      if (handleAuthFailure(response.status)) return;
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to create role");
-
-      setRoles((prev) => [...prev, data.role]);
-      setSelections((prev) => ({ ...prev, [data.role._id]: new Set() }));
-      setActiveRoleId(data.role._id);
-      setNewRole({ name: "", description: "" });
+      const result = await adminRequest("/roles", { method: "POST", body: JSON.stringify({ name: name.trim(), description: description.trim() }) });
       setCreateOpen(false);
-      toast({ title: "Role created", description: `"${data.role.name}" is ready to configure` });
-    } catch (error: any) {
-      toast({ title: "Error", description: error.message || "Failed to create role", variant: "destructive" });
-    } finally {
-      setCreating(false);
-    }
-  };
+      setName("");
+      setDescription("");
+      setRefresh(value => value + 1);
+      editPermissions(result.role);
+      toast({ title: "Role created", description: "Choose the permissions to grant to this role." });
+    } catch (cause) { setActionError(cause instanceof Error ? cause.message : "Unable to create role."); }
+    finally { setSaving(false); }
+  }
 
-  const handleDeleteRole = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
+  async function savePermissions() {
+    if (!editing) return;
+    setSaving(true);
+    setActionError("");
     try {
-      const response = await fetch(`${API_URL}/api/admin/roles/${deleteTarget._id}`, {
-        method: "DELETE",
-        headers: getAuthHeaders(),
-      });
+      await adminRequest(`/roles/${editing._id}/permissions`, { method: "PATCH", body: JSON.stringify({ permissionIds: [...selected] }) });
+      setEditing(null);
+      setRefresh(value => value + 1);
+      toast({ title: "Permissions updated", description: `Saved permissions for ${editing.name}.` });
+    } catch (cause) { setActionError(cause instanceof Error ? cause.message : "Unable to save permissions."); }
+    finally { setSaving(false); }
+  }
 
-      if (handleAuthFailure(response.status)) return;
+  async function deleteRole() {
+    if (!deleting) return;
+    setSaving(true);
+    setActionError("");
+    try {
+      await adminRequest(`/roles/${deleting._id}`, { method: "DELETE" });
+      setDeleting(null);
+      setRefresh(value => value + 1);
+      toast({ title: "Role deleted" });
+    } catch (cause) { setActionError(cause instanceof Error ? cause.message : "Unable to delete role."); }
+    finally { setSaving(false); }
+  }
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to delete role");
-
-      setRoles((prev) => prev.filter((r) => r._id !== deleteTarget._id));
-      toast({ title: "Role deleted", description: `"${deleteTarget.name}" has been removed` });
-      setDeleteTarget(null);
-    } catch (error: any) {
-      toast({ title: "Error", description: error.message || "Failed to delete role", variant: "destructive" });
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const sortedPermissions = useMemo(
-    () => [...permissions].sort((a, b) => a.name.localeCompare(b.name)),
-    [permissions]
-  );
-
-  // Groups "resource:action" permissions under their "resource" prefix so
-  // both tabs can render permissions in readable sections.
-  const permissionGroups = useMemo(() => {
-    const groups = new Map<string, Permission[]>();
-    for (const permission of sortedPermissions) {
-      const category = permission.name.split(":")[0] || "other";
-      if (!groups.has(category)) groups.set(category, []);
-      groups.get(category)!.push(permission);
-    }
-    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [sortedPermissions]);
-
-  const activeRole = roles.find((r) => r._id === activeRoleId) || null;
-
-  const rolesGrantingPermission = (permissionId: string) =>
-    roles.filter((role) => role.permissions.some((p) => p._id === permissionId));
+  const term = search.trim().toLowerCase();
+  const visibleRoles = roles.filter(role => `${role.name} ${role.description || ""}`.toLowerCase().includes(term));
+  const visibleCatalog = permissions.filter(permission => `${permission.name} ${permission.description || ""}`.toLowerCase().includes(term));
+  const availablePermissions = permissions.filter(permission => `${permission.name} ${permission.description || ""}`.toLowerCase().includes(permissionSearch.trim().toLowerCase()));
+  const groups = [...new Set(availablePermissions.map(permission => permission.name.split(":")[0]))];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-3xl font-heading font-bold">Roles & Permissions</h2>
-          <p className="text-muted-foreground mt-1">
-            Control what each role is allowed to do across the platform
-          </p>
-        </div>
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              New Role
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create Role</DialogTitle>
-              <DialogDescription>
-                New roles start with no permissions - grant them below once created.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="role-name">Name</Label>
-                <Input
-                  id="role-name"
-                  placeholder="e.g. Moderator"
-                  value={newRole.name}
-                  onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="role-description">Description</Label>
-                <Textarea
-                  id="role-description"
-                  placeholder="What is this role for?"
-                  value={newRole.description}
-                  onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleCreateRole} disabled={creating}>
-                {creating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                Create Role
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      <div className="flex flex-col gap-5 border-b pb-6 md:flex-row md:items-end md:justify-between">
+        <div><p className="eyebrow mb-2">People · Access management</p><h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Roles & permissions</h1><p className="mt-2 text-muted-foreground">Manage what each role can access and change.</p></div>
+        <div className="flex gap-2"><Button variant="outline" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</Button><Button disabled={loading || !!error} onClick={() => { setActionError(""); setCreateOpen(true); }}><Plus className="mr-2 h-4 w-4" />Create role</Button></div>
       </div>
+      {error ? <div role="alert" className="space-y-3 rounded-sm border bg-card p-8 text-center"><p className="text-destructive">{error}</p><Button variant="outline" onClick={() => setRefresh(value => value + 1)}>Try again</Button></div>
+        : loading ? <p role="status" className="p-12 text-center text-muted-foreground">Loading roles and permissions...</p> : <>
+          <div className="grid gap-4 sm:grid-cols-3">{[["Roles", roles.length], ["Permissions", permissions.length], ["Assigned users", roles.reduce((count, role) => count + role.userCount, 0)]].map(([label, count]) => <div key={label} className="rounded-sm border bg-card p-5"><p className="text-3xl font-bold">{count}</p><p className="mt-1 text-sm text-muted-foreground">{label}</p></div>)}</div>
+          <Tabs defaultValue="roles" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3"><TabsList><TabsTrigger value="roles">Roles</TabsTrigger><TabsTrigger value="permissions">Permissions</TabsTrigger></TabsList><Input className="sm:max-w-sm" aria-label="Search roles or permissions" placeholder="Search roles or permissions..." value={search} onChange={event => setSearch(event.target.value)} /></div>
+            <TabsContent value="roles" className="overflow-hidden rounded-sm border bg-card">
+              <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/40 text-muted-foreground"><tr>{["Role", "Users", "Permissions", "Actions"].map(column => <th key={column} scope="col" className="px-5 py-4 font-medium">{column}</th>)}</tr></thead><tbody>
+                {visibleRoles.map(role => <tr key={role._id} className="border-t align-top"><td className="px-5 py-4"><p className="font-semibold">{role.name}</p>{role.description && <p className="mt-1 max-w-sm text-muted-foreground">{role.description}</p>}</td><td className="px-5 py-4">{role.userCount}</td><td className="px-5 py-4"><div className="flex max-w-lg flex-wrap gap-1.5">{role.permissions.slice(0, 4).map(permission => <Badge key={permission._id} variant="secondary">{permission.name}</Badge>)}{role.permissions.length > 4 && <Badge variant="outline">+{role.permissions.length - 4} more</Badge>}{!role.permissions.length && <span className="text-muted-foreground">No permissions assigned</span>}</div></td><td className="px-5 py-3"><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => editPermissions(role)}>Manage permissions</Button><Button variant="ghost" size="icon" disabled={role.userCount > 0} aria-label={`Delete ${role.name}`} title={role.userCount ? "Reassign users before deleting this role" : `Delete ${role.name}`} onClick={() => { setActionError(""); setDeleting(role); }}><Trash2 className="h-4 w-4 text-destructive" /></Button></div></td></tr>)}
+                {!visibleRoles.length && <tr><td colSpan={4} className="p-10 text-center text-muted-foreground">No roles found.</td></tr>}
+              </tbody></table></div>
+            </TabsContent>
+            <TabsContent value="permissions" className="overflow-hidden rounded-sm border bg-card">
+              <p className="border-b px-5 py-4 text-sm text-muted-foreground">Assign these permissions to a role from the Roles tab.</p>
+              <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/40 text-muted-foreground"><tr><th scope="col" className="px-5 py-4 font-medium">Permission</th><th scope="col" className="px-5 py-4 font-medium">Description</th><th scope="col" className="px-5 py-4 font-medium">Roles</th></tr></thead><tbody>
+                {visibleCatalog.map(permission => <tr key={permission._id} className="border-t"><td className="px-5 py-4 font-mono">{permission.name}</td><td className="px-5 py-4 text-muted-foreground">{permission.description || "-"}</td><td className="px-5 py-4">{roles.filter(role => role.permissions.some(item => item._id === permission._id)).length}</td></tr>)}
+                {!visibleCatalog.length && <tr><td colSpan={3} className="p-10 text-center text-muted-foreground">No permissions found.</td></tr>}
+              </tbody></table></div>
+            </TabsContent>
+          </Tabs>
+        </>}
 
-      {/* Content */}
-      {loading ? (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Skeleton className="h-96 w-full rounded-lg md:col-span-1" />
-          <Skeleton className="h-96 w-full rounded-lg md:col-span-2" />
-        </div>
-      ) : (
-        <Tabs defaultValue="roles">
-          <TabsList>
-            <TabsTrigger value="roles">
-              <ShieldCheck className="h-4 w-4 mr-2" />
-              Roles
-            </TabsTrigger>
-            <TabsTrigger value="permissions">
-              <KeyRound className="h-4 w-4 mr-2" />
-              Permissions
-            </TabsTrigger>
-          </TabsList>
+      <Dialog open={createOpen} onOpenChange={open => { if (!saving) setCreateOpen(open); }}><DialogContent><DialogHeader><DialogTitle>Create role</DialogTitle><DialogDescription>After creating the role, choose its permissions.</DialogDescription></DialogHeader><form onSubmit={createRole} className="space-y-4"><div className="space-y-2"><Label htmlFor="role-name">Role name</Label><Input id="role-name" required maxLength={100} value={name} onChange={event => setName(event.target.value)} placeholder="For example, Reviewer" disabled={saving} /></div><div className="space-y-2"><Label htmlFor="role-description">Description</Label><Textarea id="role-description" maxLength={500} value={description} onChange={event => setDescription(event.target.value)} disabled={saving} /></div>{actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}<DialogFooter><Button type="button" variant="outline" disabled={saving} onClick={() => setCreateOpen(false)}>Cancel</Button><Button type="submit" disabled={saving || !name.trim()}>{saving ? "Creating..." : "Create role"}</Button></DialogFooter></form></DialogContent></Dialog>
 
-          {/* Roles tab: pick a role on the left, tick its permissions on the right */}
-          <TabsContent value="roles">
-            {roles.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center text-muted-foreground">
-                  No roles found. Run <code>npm run seed:rbac</code> in the backend to seed the defaults.
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-3 items-start">
-                <Card className="md:col-span-1">
-                  <CardHeader>
-                    <CardTitle className="text-base">All Roles</CardTitle>
-                    <CardDescription>Select a role to manage its permissions</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-1">
-                    {roles.map((role) => {
-                      const dirty = isDirty(role);
-                      const active = role._id === activeRoleId;
-                      return (
-                        <button
-                          key={role._id}
-                          onClick={() => setActiveRoleId(role._id)}
-                          className={`w-full flex items-start justify-between gap-2 rounded-md px-3 py-2 text-left transition-colors ${
-                            active ? "bg-muted" : "hover:bg-muted/50"
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                              <span className="text-sm font-medium truncate">{role.name}</span>
-                              {dirty && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" title="Unsaved changes" />}
-                            </div>
-                            {role.description && (
-                              <p className="text-xs text-muted-foreground truncate mt-0.5 ml-5">{role.description}</p>
-                            )}
-                          </div>
-                          <Badge variant="outline" className="flex items-center gap-1 shrink-0">
-                            <Users className="h-3 w-3" />
-                            {role.userCount}
-                          </Badge>
-                        </button>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
+      <Dialog open={!!editing} onOpenChange={open => { if (!open && !saving) setEditing(null); }}><DialogContent className="flex max-h-[90vh] flex-col sm:max-w-2xl"><DialogHeader><DialogTitle>Permissions for {editing?.name}</DialogTitle><DialogDescription>Changes affect everyone assigned to this role.</DialogDescription></DialogHeader><Input aria-label="Search available permissions" placeholder="Search permissions..." value={permissionSearch} onChange={event => setPermissionSearch(event.target.value)} /><div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={saving} onClick={() => setSelected(new Set(permissions.map(permission => permission._id)))}>Select all</Button><Button size="sm" variant="ghost" disabled={saving} onClick={() => setSelected(new Set())}>Clear selection</Button><span className="ml-auto text-sm text-muted-foreground">{selected.size} selected</span></div>
+        <div className="min-h-0 space-y-5 overflow-y-auto pr-2">{groups.map(group => <fieldset key={group} className="space-y-3 rounded-sm border p-4"><legend className="px-1 text-sm font-semibold capitalize">{group.replace(/_/g, " ")}</legend>{availablePermissions.filter(permission => permission.name.split(":")[0] === group).map(permission => <label key={permission._id} className="flex cursor-pointer items-start gap-3"><Checkbox className="mt-1" checked={selected.has(permission._id)} disabled={saving} onCheckedChange={checked => setSelected(current => { const next = new Set(current); if (checked === true) next.add(permission._id); else next.delete(permission._id); return next; })} /><span><span className="block text-sm font-medium">{permission.name}</span><span className="mt-1 block text-sm text-muted-foreground">{permission.description}</span></span></label>)}</fieldset>)}{!groups.length && <p className="py-6 text-center text-muted-foreground">No matching permissions.</p>}</div>
+        {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}<DialogFooter><Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button><Button disabled={saving} onClick={savePermissions}>{saving ? "Saving..." : "Save permissions"}</Button></DialogFooter></DialogContent></Dialog>
 
-                <Card className="md:col-span-2">
-                  {!activeRole ? (
-                    <CardContent className="py-12 text-center text-muted-foreground">
-                      Select a role to view and edit its permissions
-                    </CardContent>
-                  ) : (
-                    (() => {
-                      const selected = selections[activeRole._id] || new Set<string>();
-                      const dirty = isDirty(activeRole);
-                      const saving = savingRoleId === activeRole._id;
-                      return (
-                        <>
-                          <CardHeader>
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <CardTitle className="flex items-center gap-2">
-                                  <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                                  {activeRole.name}
-                                </CardTitle>
-                                {activeRole.description && (
-                                  <CardDescription className="mt-1">{activeRole.description}</CardDescription>
-                                )}
-                              </div>
-                              <Badge variant="outline" className="flex items-center gap-1 shrink-0">
-                                <Users className="h-3 w-3" />
-                                {activeRole.userCount} user{activeRole.userCount === 1 ? "" : "s"}
-                              </Badge>
-                            </div>
-                          </CardHeader>
-                          <CardContent className="space-y-6">
-                            {permissionGroups.length === 0 ? (
-                              <p className="text-sm text-muted-foreground">
-                                No permissions defined yet - add one in constants/permissions.js and re-run the seed script.
-                              </p>
-                            ) : (
-                              permissionGroups.map(([category, perms]) => (
-                                <div key={category} className="space-y-3">
-                                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                    {category}
-                                  </p>
-                                  <div className="space-y-3">
-                                    {perms.map((permission) => (
-                                      <label
-                                        key={permission._id}
-                                        htmlFor={`perm-${activeRole._id}-${permission._id}`}
-                                        className="flex items-start gap-3 cursor-pointer"
-                                      >
-                                        <Checkbox
-                                          id={`perm-${activeRole._id}-${permission._id}`}
-                                          checked={selected.has(permission._id)}
-                                          onCheckedChange={(checked) =>
-                                            togglePermission(activeRole._id, permission._id, checked === true)
-                                          }
-                                          className="mt-0.5"
-                                        />
-                                        <div className="space-y-0.5">
-                                          <p className="text-sm font-medium leading-none">{permission.name}</p>
-                                          {permission.description && (
-                                            <p className="text-xs text-muted-foreground">{permission.description}</p>
-                                          )}
-                                        </div>
-                                      </label>
-                                    ))}
-                                  </div>
-                                </div>
-                              ))
-                            )}
-
-                            <div className="flex items-center justify-between pt-4 border-t">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                                disabled={activeRole.userCount > 0}
-                                title={
-                                  activeRole.userCount > 0
-                                    ? "Reassign users off this role before deleting it"
-                                    : undefined
-                                }
-                                onClick={() => setDeleteTarget(activeRole)}
-                              >
-                                <Trash2 className="h-4 w-4 mr-2" />
-                                Delete Role
-                              </Button>
-                              <div className="flex items-center gap-2">
-                                {dirty && (
-                                  <Button variant="outline" size="sm" onClick={() => resetSelections(activeRole)}>
-                                    <RotateCcw className="h-4 w-4 mr-2" />
-                                    Discard
-                                  </Button>
-                                )}
-                                <Button size="sm" onClick={() => handleSave(activeRole)} disabled={!dirty || saving}>
-                                  {saving ? (
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                  ) : (
-                                    <Save className="h-4 w-4 mr-2" />
-                                  )}
-                                  Save Changes
-                                </Button>
-                              </div>
-                            </div>
-                          </CardContent>
-                        </>
-                      );
-                    })()
-                  )}
-                </Card>
-              </div>
-            )}
-          </TabsContent>
-
-          {/* Permissions tab: read-only catalog of every permission and which roles grant it */}
-          <TabsContent value="permissions">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">All Permissions</CardTitle>
-                <CardDescription>
-                  Permissions are defined in the backend. Grant them to a role from the Roles tab.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {permissionGroups.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No permissions defined yet - add one in constants/permissions.js and re-run the seed script.
-                  </p>
-                ) : (
-                  permissionGroups.map(([category, perms]) => (
-                    <div key={category} className="space-y-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {category}
-                      </p>
-                      <div className="space-y-3">
-                        {perms.map((permission) => {
-                          const grantedTo = rolesGrantingPermission(permission._id);
-                          return (
-                            <div
-                              key={permission._id}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border p-3"
-                            >
-                              <div className="space-y-0.5 flex items-start gap-2">
-                                <KeyRound className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                                <div>
-                                  <p className="text-sm font-medium leading-none">{permission.name}</p>
-                                  {permission.description && (
-                                    <p className="text-xs text-muted-foreground mt-1">{permission.description}</p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex flex-wrap gap-1.5 sm:justify-end">
-                                {grantedTo.length === 0 ? (
-                                  <span className="text-xs text-muted-foreground">Not granted to any role</span>
-                                ) : (
-                                  grantedTo.map((role) => (
-                                    <Badge key={role._id} variant="secondary" className="text-xs">
-                                      {role.name}
-                                    </Badge>
-                                  ))
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      )}
-
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete "{deleteTarget?.name}"?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the role and its permission mappings. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                handleDeleteRole();
-              }}
-              disabled={deleting}
-              className="bg-red-600 hover:bg-red-700"
-            >
-              {deleting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-              Delete Role
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <AlertDialog open={!!deleting} onOpenChange={open => { if (!open && !saving) setDeleting(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle><AlertDialogDescription>This removes the role and its permission assignments. Roles with assigned users cannot be deleted.</AlertDialogDescription></AlertDialogHeader>{actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}<AlertDialogFooter><AlertDialogCancel disabled={saving}>Cancel</AlertDialogCancel><Button variant="destructive" disabled={saving} onClick={deleteRole}>{saving ? "Deleting..." : "Delete role"}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
-};
-
-export default RolesPermissions;
+}

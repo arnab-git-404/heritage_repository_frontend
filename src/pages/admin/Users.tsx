@@ -1,3 +1,4 @@
+import { getAdminToken } from "@/lib/adminAuth";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -45,9 +46,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { User } from "@/types/User";
 import { useToast } from "@/hooks/use-toast";
+import { useMasterOptions } from "@/lib/masters";
+import { IdSelect } from "@/components/submission/SubmissionFields";
+import { PasswordInput, validatePassword } from "@/components/AuthForm";
 import {
   UserCircle,
-  Mail,
   Calendar,
   MapPin,
   Search,
@@ -62,6 +65,24 @@ import {
   UserPlus,
 } from "lucide-react";
 
+// Roles an administrator may assign from this dialog; Admin and SuperAdmin stay as they are.
+const EDITABLE_ROLES = ["Viewer", "Contributor", "Researcher", "Custodian"];
+
+const emptyAddForm = { name: "", email: "", role: "Viewer", password: "" };
+
+const emptyEditForm = {
+  name: "",
+  role: "",
+  countryId: "",
+  country: "",
+  stateRegionId: "",
+  state: "",
+  tribeId: "",
+  tribe: "",
+  villageId: "",
+  village: "",
+  bio: "",
+};
 
 const Users = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -77,18 +98,17 @@ const Users = () => {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   
   // Edit form
-  const [editForm, setEditForm] = useState({
-    name: "",
-    email: "",
-    role: "",
-    country: "",
-    state: "",
-    tribe: "",
-    village: "",
-    bio: "",
-  });
+  const [editForm, setEditForm] = useState(emptyEditForm);
+  const changeEdit = (patch: Partial<typeof emptyEditForm>) => setEditForm((prev) => ({ ...prev, ...patch }));
+  const countries = useMasterOptions(editDialogOpen ? "country" : null);
+  const states = useMasterOptions(editDialogOpen && editForm.countryId ? "state" : null, editForm.countryId);
+  const villages = useMasterOptions(editDialogOpen && editForm.stateRegionId ? "village" : null, editForm.stateRegionId);
+  const tribes = useMasterOptions(editDialogOpen ? "tribe" : null);
 
   const [actionLoading, setActionLoading] = useState(false);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [addForm, setAddForm] = useState(emptyAddForm);
+  const addPasswordError = addForm.password ? validatePassword(addForm.password) : null;
 
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -96,7 +116,7 @@ const Users = () => {
   const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("adminToken") || localStorage.getItem("auth_token");
+    const token = getAdminToken();
     return {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
@@ -152,11 +172,14 @@ const Users = () => {
     setSelectedUser(user);
     setEditForm({
       name: user.name || "",
-      email: user.email || "",
       role: user.role || "",
+      countryId: user.countryId || "",
       country: user.country || "",
+      stateRegionId: user.stateRegionId || "",
       state: user.state || "",
+      tribeId: user.tribeId || "",
       tribe: user.tribe || "",
+      villageId: user.villageId || "",
       village: user.village || "",
       bio: user.bio || "",
     });
@@ -168,19 +191,29 @@ const Users = () => {
 
     setActionLoading(true);
     try {
-      // Only role changes are backed by an admin endpoint today - name/email/
-      // country/etc are self-service only (PATCH /api/auth/profile), not
-      // editable by an admin on someone else's account.
-      const response = await fetch(`${API_URL}/api/admin/users/${selectedUser._id}/role`, {
+      const { name, bio, countryId, stateRegionId, tribeId, villageId, role } = editForm;
+      const response = await fetch(`${API_URL}/api/admin/users/${selectedUser._id}`, {
         method: "PATCH",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ role: editForm.role }),
+        body: JSON.stringify({ name, bio, countryId, stateRegionId, tribeId, villageId }),
       });
-
       const data = await response.json();
       if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to update user");
 
-      toast({ title: "Success", description: "User role updated successfully" });
+      if (role && role !== selectedUser.role) {
+        const roleResponse = await fetch(`${API_URL}/api/admin/users/${selectedUser._id}/role`, {
+          method: "PATCH",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ role }),
+        });
+        const roleData = await roleResponse.json();
+        if (!roleResponse.ok) {
+          fetchUsers();
+          throw new Error(`Details saved, but the role was not changed: ${roleData?.errors?.[0]?.msg || "request failed"}`);
+        }
+      }
+
+      toast({ title: "Success", description: "User updated successfully" });
       setEditDialogOpen(false);
       setSelectedUser(null);
       fetchUsers();
@@ -188,6 +221,32 @@ const Users = () => {
       toast({
         title: "Error",
         description: error.message || "Failed to update user",
+        variant: "destructive",
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleAddUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (addPasswordError) return;
+    setActionLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/admin/users`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(addForm),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.errors?.[0]?.msg || "Failed to create user");
+      toast({ title: "User created", description: `${data.user.email} can now sign in with the password you set.` });
+      setAddDialogOpen(false);
+      fetchUsers();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to create user",
         variant: "destructive",
       });
     } finally {
@@ -250,7 +309,7 @@ const Users = () => {
   const renderGridView = () => (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {users.map((user) => (
-        <Card key={user._id} className="hover:shadow-lg transition-shadow">
+        <Card key={user._id} className="">
           <CardHeader>
             <div className="flex items-center gap-3">
               {user.avatar ? (
@@ -290,7 +349,7 @@ const Users = () => {
                       setSelectedUser(user);
                       setDeleteDialogOpen(true);
                     }}
-                    className="text-red-600"
+                    className="text-destructive"
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
                     Delete
@@ -324,7 +383,7 @@ const Users = () => {
   );
 
   const renderTableView = () => (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="border rounded-sm overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
@@ -390,7 +449,7 @@ const Users = () => {
                         setSelectedUser(user);
                         setDeleteDialogOpen(true);
                       }}
-                      className="text-red-600"
+                      className="text-destructive"
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete
@@ -408,9 +467,10 @@ const Users = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="mb-2 flex flex-col gap-5 border-b pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="text-3xl font-heading font-bold">Users</h2>
+          <p className="eyebrow mb-2">People</p>
+            <h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Users</h1>
           <p className="text-muted-foreground mt-1">
             Manage platform users and their roles
           </p>
@@ -420,7 +480,7 @@ const Users = () => {
             <Download className="h-4 w-4 mr-2" />
             Export
           </Button>
-          <Button>
+          <Button onClick={() => { setAddForm(emptyAddForm); setAddDialogOpen(true); }}>
             <UserPlus className="h-4 w-4 mr-2" />
             Add User
           </Button>
@@ -435,7 +495,7 @@ const Users = () => {
             <UsersIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{users.length}</div>
+            <div className="font-display text-4xl font-medium tabular-nums">{users.length}</div>
           </CardContent>
         </Card>
         <Card>
@@ -444,7 +504,7 @@ const Users = () => {
             <Badge variant="outline">Role</Badge>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {users.filter((u) => u.role === "Custodian").length}
             </div>
           </CardContent>
@@ -455,7 +515,7 @@ const Users = () => {
             <Badge variant="outline">Role</Badge>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {users.filter((u) => u.role === "Researcher").length}
             </div>
           </CardContent>
@@ -466,7 +526,7 @@ const Users = () => {
             <Badge variant="outline">Role</Badge>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="font-display text-4xl font-medium tabular-nums">
               {users.filter((u) => u.role === "Contributor").length}
             </div>
           </CardContent>
@@ -491,7 +551,6 @@ const Users = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
-            <SelectItem value="Admin">Admin</SelectItem>
             <SelectItem value="Custodian">Custodian</SelectItem>
             <SelectItem value="Researcher">Researcher</SelectItem>
             <SelectItem value="Contributor">Contributor</SelectItem>
@@ -605,25 +664,80 @@ const Users = () => {
         </DialogContent>
       </Dialog>
 
+      {/* Add User Dialog */}
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <form onSubmit={handleAddUser} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Add user</DialogTitle>
+              <DialogDescription>
+                Create an account and share the starting password with the person. They can change it with "Forgot password".
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="add-name">Name</Label>
+              <Input id="add-name" required maxLength={100} value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-email">Email</Label>
+              <Input id="add-email" type="email" required autoComplete="off" value={addForm.email} onChange={(e) => setAddForm({ ...addForm, email: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-role">Role</Label>
+              <Select value={addForm.role} onValueChange={(role) => setAddForm({ ...addForm, role })}>
+                <SelectTrigger id="add-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EDITABLE_ROLES.map((role) => <SelectItem key={role} value={role}>{role}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-password">Starting password</Label>
+              <PasswordInput
+                id="add-password"
+                required
+                autoComplete="new-password"
+                value={addForm.password}
+                onChange={(e) => setAddForm({ ...addForm, password: e.target.value })}
+                aria-describedby="add-password-hint"
+              />
+              <p id="add-password-hint" className={addPasswordError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                {addPasswordError || "At least 8 characters, with uppercase, lowercase and a special character."}
+              </p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAddDialogOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={actionLoading || !!addPasswordError}>
+                {actionLoading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating...</> : "Create user"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Edit User Dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit User</DialogTitle>
-            <DialogDescription>
-              Only the role can be changed here - it's the only field an admin can update on someone
-              else's account. The rest is shown for reference; users manage it themselves.
-            </DialogDescription>
+            <DialogDescription>Update user information and settings</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-name">Name</Label>
-                <Input id="edit-name" value={editForm.name} disabled />
+                <Input
+                  id="edit-name"
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-email">Email</Label>
-                <Input id="edit-email" type="email" value={editForm.email} disabled />
+                <Input id="edit-email" type="email" value={selectedUser?.email || ""} readOnly disabled />
+                <p className="text-xs text-muted-foreground">The sign-in email can't be changed here.</p>
               </div>
             </div>
 
@@ -637,40 +751,76 @@ const Users = () => {
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Admin">Admin</SelectItem>
-                  <SelectItem value="Custodian">Custodian</SelectItem>
-                  <SelectItem value="Researcher">Researcher</SelectItem>
-                  <SelectItem value="Contributor">Contributor</SelectItem>
-                  <SelectItem value="Viewer">Viewer</SelectItem>
+                  {[...new Set([...EDITABLE_ROLES, editForm.role].filter(Boolean))].map((role) => (
+                    <SelectItem key={role} value={role}>{role}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="edit-country">Country</Label>
-                <Input id="edit-country" value={editForm.country} disabled />
+                <Label>Country</Label>
+                <IdSelect
+                  label="Country"
+                  optional
+                  value={editForm.countryId}
+                  name={editForm.country}
+                  options={countries}
+                  placeholder="Select country"
+                  onChange={(countryId, country) =>
+                    changeEdit({ countryId, country, stateRegionId: "", state: "", villageId: "", village: "" })
+                  }
+                />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-state">State</Label>
-                <Input id="edit-state" value={editForm.state} disabled />
+                <Label>State / Region</Label>
+                <IdSelect
+                  label="State / region"
+                  optional
+                  value={editForm.stateRegionId}
+                  name={editForm.state}
+                  options={states}
+                  disabled={!editForm.countryId}
+                  placeholder="Select a country first"
+                  onChange={(stateRegionId, state) => changeEdit({ stateRegionId, state, villageId: "", village: "" })}
+                />
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="edit-tribe">Tribe</Label>
-                <Input id="edit-tribe" value={editForm.tribe} disabled />
+                <Label>Tribe / Community</Label>
+                <IdSelect
+                  label="Tribe / community"
+                  optional
+                  value={editForm.tribeId}
+                  name={editForm.tribe}
+                  options={tribes}
+                  placeholder="Select tribe / community"
+                  onChange={(tribeId, tribe) => changeEdit({ tribeId, tribe })}
+                />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-village">Village</Label>
-                <Input id="edit-village" value={editForm.village} disabled />
+                <Label>Village / Town</Label>
+                <IdSelect
+                  label="Village / town"
+                  optional
+                  value={editForm.villageId}
+                  name={editForm.village}
+                  options={villages}
+                  disabled={!editForm.stateRegionId}
+                  placeholder="Select a state first"
+                  onChange={(villageId, village) => changeEdit({ villageId, village })}
+                />
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="edit-bio">Bio</Label>
-              <Textarea id="edit-bio" value={editForm.bio} rows={4} disabled />
+              <Textarea
+                id="edit-bio"
+                value={editForm.bio}
+                onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                rows={4}
+              />
             </div>
           </div>
           <DialogFooter>

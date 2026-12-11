@@ -1,15 +1,10 @@
-import { PropsWithChildren, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { PropsWithChildren } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { getAdminToken } from "@/lib/adminAuth";
 
+// Presence check only; AdminLayout verifies the token and permissions with the API.
 export default function RequireAdmin({ children }: PropsWithChildren) {
-  const navigate = useNavigate();
-  useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
-    if (!token) {
-      navigate('/admin/login', { replace: true });
-    }
-  }, [navigate]);
-  const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
-  if (!token) return null;
+  const location = useLocation();
+  if (!getAdminToken()) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
   return <>{children}</>;
 }
