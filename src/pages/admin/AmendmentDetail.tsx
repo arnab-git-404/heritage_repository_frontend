@@ -1,396 +1,122 @@
-import { getAdminToken } from "@/lib/adminAuth";
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { RejectionReasonSelect, withReason } from '@/components/admin/RejectionReason';
-import {
-  ArrowLeft,
-  CheckCircle,
-  XCircle,
-  History,
-  User,
-  AlertCircle,
-  Eye,
-  Clock
-} from 'lucide-react';
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, CheckCircle, Loader2, XCircle } from "lucide-react";
+import { adminFetch } from "@/lib/adminAuth";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/admin/charts";
+import { AmendmentReviewDialog, AmendmentStatusBadge, ComparisonTable, ReviewTarget } from "@/components/admin/AmendmentReview";
+import type { AmendmentRequest } from "@/types/AmendmentRequest";
+import type { Comparison } from "@/types/Comparison";
+
+const dateTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function AmendmentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [data, setData] = useState<{ amendment: AmendmentRequest; comparison: Comparison } | null>(null);
+  const [view, setView] = useState<"changes" | "all">("changes");
+  const [review, setReview] = useState<ReviewTarget | null>(null);
 
-  const [loading, setLoading] = useState(true);
-  const [reviewNotes, setReviewNotes] = useState('');
-  const [rejectReason, setRejectReason] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-
-const [viewingAmendment, setViewingAmendment] = useState<any | null>(null);
-const [viewComparison, setViewComparison] = useState<any | null>(null);
+  const back = useCallback(() => navigate("/admin/amendments"), [navigate]);
 
   useEffect(() => {
-    fetchAmendmentDetails();
-  }, [id]);
+    adminFetch(`/api/admin/amendments/${id}`)
+      .then(setData)
+      .catch((error) => {
+        if ([401, 403].includes(error.status)) return navigate("/admin/login", { replace: true });
+        toast({ title: "Could not load the amendment", description: error.message, variant: "destructive" });
+        back();
+      });
+  }, [id, navigate, back, toast]);
 
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, { variant: any; icon: any; label: string }> = {
-      pending: { variant: 'default', icon: Clock, label: 'Pending' },
-      approved: { variant: 'default', icon: CheckCircle, label: 'Approved' },
-      rejected: { variant: 'destructive', icon: XCircle, label: 'Rejected' },
-    };
-
-    const config = variants[status] || variants.pending;
-    const Icon = config.icon;
-
+  if (!data) {
     return (
-      <Badge variant={config.variant as any} className="flex items-center gap-1">
-        <Icon className="h-3 w-3" />
-        {config.label}
-      </Badge>
-    );
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const fetchAmendmentDetails = async () => {
-    try {
-      setLoading(true);
-      const token = getAdminToken();
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/amendments/${id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      if (!res.ok) throw new Error('Failed to fetch amendment details');
-
-      const data = await res.json();
-      setViewingAmendment(data.amendment);
-      setViewComparison(data.comparison);
-    } catch (error) {
-      console.error('Error fetching amendment details:', error);
-      alert('Failed to fetch amendment details');
-      navigate('/amendments');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-const renderFieldValue = (value: any, type: string) => {
-  if (!value && value !== 0 && value !== false) {
-    return <span className="text-muted-foreground italic">No value</span>;
-  }
-
-  // File URLs
-  if (type === 'file') {
-    return (
-      <a
-        href={value}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary hover:underline flex items-center gap-1"
-      >
-        <Eye className="h-3 w-3" />
-        View File
-      </a>
-    );
-  }
-
-  // Arrays
-  if (type === 'array') {
-    const arr = Array.isArray(value) ? value : [];
-    return (
-      <div className="space-y-1">
-        {arr.map((item, i) => (
-          <div key={i} className="text-sm">
-            • {String(item)}
-          </div>
-        ))}
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
       </div>
     );
   }
 
-  // Objects
-  if (type === 'object') {
-    return (
-      <pre className="text-xs overflow-auto max-h-40 p-2 bg-card rounded">
-        {JSON.stringify(value, null, 2)}
-      </pre>
-    );
-  }
-
-  // Text
-  return <div className="text-sm whitespace-pre-wrap break-words">{String(value)}</div>;
-};
-
-  const handleReview = async (approved: boolean) => {
-    const notes = approved ? reviewNotes : withReason(rejectReason, reviewNotes);
-    if (!approved && !notes) {
-      alert('Please choose or write a reason for rejection');
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      const token = getAdminToken();
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/amendments/${id}/review`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            approved,
-            reviewNotes: notes || undefined,
-          }),
-        }
-      );
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.errors?.[0]?.msg || 'Failed to review amendment');
-      }
-
-      alert(
-        approved
-          ? `Amendment approved! Now ${data.newVersion ? `v${data.newVersion}` : 'live'}`
-          : 'Amendment rejected - Original version preserved'
-      );
-
-      navigate('/amendments');
-    } catch (error) {
-      console.error('Error reviewing amendment:', error);
-      alert(error instanceof Error ? error.message : 'Failed to review amendment');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4">Loading amendment details...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!viewingAmendment || !viewComparison) {
-    return (
-      <div className="container mx-auto py-8">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>Amendment not found</AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+  const { amendment, comparison } = data;
+  const { userId: user } = amendment;
+  const title = amendment.submissionId?.title || comparison.current.data?.title || "Deleted submission";
+  const count = comparison.changes.length;
+  const ask = (action: ReviewTarget["action"]) =>
+    setReview({ action, id: amendment._id, title, from: amendment.previousVersionNumber, to: amendment.versionNumber, summary: amendment.changesSummary });
 
   return (
-    <div className="container mx-auto py-8 px-4 max-w-7xl">
-      {/* Header */}
-      <div className="mb-6">
-        <Button variant="outline" onClick={() => navigate('/admin/amendments')} className="mb-4">
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Amendments
+    <div className="space-y-4">
+      <div className="border-b pb-5">
+        <Button variant="ghost" size="sm" className="-ml-3.5 mb-2" onClick={back}>
+          <ArrowLeft />
+          Back to amendments
         </Button>
-
-        <div className="flex items-center justify-between">
-          <div><p className="eyebrow mb-2">Review · Amendment</p><h1 className="text-[clamp(2.1rem,4vw,3.1rem)] font-medium leading-[1.02] tracking-[-0.015em]">Amendment request</h1></div>
-          <Badge variant="outline" className="text-lg px-4 py-2">
-            <History className="h-4 w-4 mr-2" />
-            {viewComparison.current.version} → {viewComparison.proposed.version}
-          </Badge>
-        {getStatusBadge(viewingAmendment.status)}
+        <p className="eyebrow mb-2">
+          Review · Amendment {comparison.current.version} → {comparison.proposed.version}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-3xl font-medium leading-tight">{title}</h1>
+          <AmendmentStatusBadge status={amendment.status} />
         </div>
-                 <div className="text-sm text-muted-foreground">
-            Requested: {formatDate(viewingAmendment.requestedAt)}
-          </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {[
+            `Requested by ${user?.name || "Unknown user"}`,
+            user?.email,
+            [user?.tribe, user?.country].filter(Boolean).join(", "),
+            dateTime(amendment.requestedAt),
+          ].filter(Boolean).join(" · ")}
+        </p>
       </div>
 
-        {/* User Info */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Submitted By</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-4">
-              {viewingAmendment.userId.avatar ? (
-                <img
-                  src={viewingAmendment.userId.avatar}
-                  alt={viewingAmendment.userId.name}
-                  className="h-12 w-12 rounded-full"
-                />
-              ) : (
-                <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-                  <User className="h-6 w-6 text-primary" />
-                </div>
-              )}
-              <div>
-                <p className="font-semibold">{viewingAmendment.userId.name}</p>
-                <p className="text-sm text-muted-foreground">{viewingAmendment.userId.email}</p>
-                <p className="text-xs text-muted-foreground">
-                  {viewingAmendment.userId.tribe} • {viewingAmendment.userId.country}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="rounded-md border bg-card px-4 py-3">
+        <p className="eyebrow mb-1">Contributor's summary</p>
+        <p className="whitespace-pre-line break-words">{amendment.changesSummary}</p>
+      </div>
 
-        {/* Changes Summary */}
-        <Alert className="bg-muted border-foreground/20">
-          <AlertCircle className="h-4 w-4 text-primary" />
-          <AlertDescription>
-            <strong className="text-foreground">User's Summary:</strong>
-            <p className="mt-1 text-foreground">{viewComparison.summary}</p>
-          </AlertDescription>
-        </Alert>
+      {amendment.status !== "pending" && (
+        <div className="rounded-md border bg-muted/40 px-4 py-3 text-sm">
+          <p className="eyebrow mb-1">Review</p>
+          <p>
+            {amendment.status === "approved" ? "Approved" : "Rejected"} by {amendment.reviewedBy?.name || "Unknown"}
+            {amendment.reviewedAt && ` on ${dateTime(amendment.reviewedAt)}`}
+          </p>
+          {amendment.reviewNotes && <p className="mt-1 whitespace-pre-line text-muted-foreground">{amendment.reviewNotes}</p>}
+        </div>
+      )}
 
-        {/* Side-by-Side Comparison */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">
-              Side-by-Side Comparison ({viewComparison.changes.length} changes)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
-              {viewComparison.changes.map((change, index) => (
-                <div key={index} className="border rounded-sm p-4 bg-muted/30">
-                  {/* Field Name */}
-                  <div className="mb-4 pb-2 border-b">
-                    <h4 className="font-semibold text-base capitalize flex items-center gap-2">
-                      {change.field.replace(/([A-Z])/g, ' $1').trim()}
-                      <Badge variant="secondary" className="text-xs">
-                        {change.type}
-                      </Badge>
-                    </h4>
-                  </div>
+      <section className="overflow-hidden rounded-md border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+          <h2 className="text-lg font-semibold">
+            {count} change{count !== 1 ? "s" : ""}
+          </h2>
+          <Segmented<"changes" | "all"> label="Fields shown" value={view} options={[["changes", "Changes only"], ["all", "All fields"]]} onChange={setView} />
+        </div>
+        <ComparisonTable
+          before={comparison.current.data}
+          after={comparison.proposed.data}
+          changed={comparison.changes.map((c) => c.field)}
+          showAll={view === "all"}
+          from={comparison.current.version}
+          to={comparison.proposed.version}
+        />
+      </section>
 
-                  {/* Side-by-Side Content */}
-                  <div className="grid grid-cols-2 gap-4">
-                    {/* BEFORE */}
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="h-2 w-2 rounded-full bg-destructive"></div>
-                        <strong className="text-sm text-destructive">
-                          Current ({viewComparison.current.version})
-                        </strong>
-                      </div>
-                      <div className="bg-destructive/5 border border-destructive/30 rounded p-3">
-                        {renderFieldValue(change.before, change.type)}
-                      </div>
-                    </div>
+      {amendment.status === "pending" && (
+        <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-background/95 py-3 backdrop-blur">
+          <Button variant="destructive" onClick={() => ask("reject")}>
+            <XCircle />
+            Reject
+          </Button>
+          <Button variant="success" onClick={() => ask("approve")}>
+            <CheckCircle />
+            Approve
+          </Button>
+        </div>
+      )}
 
-                    {/* AFTER */}
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="h-2 w-2 rounded-full bg-tier-public"></div>
-                        <strong className="text-sm text-tier-public">
-                          Proposed ({viewComparison.proposed.version})
-                        </strong>
-                      </div>
-                      <div className="bg-tier-public/5 border border-tier-public/30 rounded p-3">
-                        {renderFieldValue(change.after, change.type)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Review Section (if pending) */}
-        {viewingAmendment.status === 'pending' && (
-          <Card className="border-2 border-primary">
-            <CardHeader>
-              <CardTitle className="text-lg">Review Actions</CardTitle>
-              <CardDescription>Approve or reject this amendment request</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <RejectionReasonSelect value={rejectReason} onChange={setRejectReason} />
-              <div className="space-y-2">
-                <Label htmlFor="view-review-notes">Notes (optional; needed to reject when no reason is chosen)</Label>
-                <Textarea
-                  id="view-review-notes"
-                  value={reviewNotes}
-                  onChange={(e) => setReviewNotes(e.target.value)}
-                  placeholder="Add notes about this review..."
-                  rows={4}
-                />
-              </div>
-
-              <div className="flex gap-3 justify-end">
-                <Button
-                  variant="destructive"
-                  onClick={() => handleReview(false)}
-                  disabled={submitting}
-                >
-                  <XCircle className="h-4 w-4 mr-2" />
-                  Reject Amendment
-                </Button>
-                <Button
-                  variant="success"
-                  onClick={() => {
-                    handleReview(true);
-                  }}
-                  disabled={submitting}
-                >
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Approve Amendment
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Review History (if reviewed) */}
-        {viewingAmendment.status !== 'pending' && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Review Details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <strong>Reviewed By:</strong> {viewingAmendment.reviewedBy?.name || 'N/A'}
-                </div>
-                <div>
-                  <strong>Reviewed At:</strong>{' '}
-                  {viewingAmendment.reviewedAt ? formatDate(viewingAmendment.reviewedAt) : 'N/A'}
-                </div>
-              </div>
-              {viewingAmendment.reviewNotes && (
-                <div className="mt-4 p-3 bg-muted rounded">
-                  <strong className="text-sm">Admin Notes:</strong>
-                  <p className="text-sm mt-1">{viewingAmendment.reviewNotes}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
+      <AmendmentReviewDialog target={review} onClose={() => setReview(null)} onDone={back} />
     </div>
   );
 }

@@ -287,6 +287,68 @@ export function toSubmissionFormData(v: SubmissionFormValues): FormData {
   return body;
 }
 
+export interface FormChange {
+  label: string;
+  before: string;
+  after: string;
+}
+
+const longDate = (iso: string) =>
+  iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
+
+/** Every field that is sent, as readable text. Master-list fields are compared by name, as the server does. */
+const readable = (v: SubmissionFormValues): [string, string][] => [
+  ["Title", v.title],
+  ["Description", v.description],
+  ["Cultural significance", v.culturalSignificance],
+  ["Keywords", v.keywords.join(", ")],
+  ["Date of recording", v.recordingYear && v.recordingMonth && v.recordingDay
+    ? longDate(`${v.recordingYear}-${v.recordingMonth}-${v.recordingDay}`) : ""],
+  ["Country", v.country],
+  ["State / Region", v.stateRegion],
+  ["Village", v.village],
+  ["Tribe / Community", v.tribe],
+  ["Clan / Sub-group", v.clan],
+  ["Cultural domain", v.culturalDomain],
+  ["Language", v.language],
+  ["Content type", CONTENT_TYPE_CONFIG[v.contentFileType]?.label ?? v.contentFileType],
+  ["Consent document type", CONSENT_FILE_TYPES.find((t) => t.value === v.consentFileType)?.label ?? v.consentFileType],
+  ["Consent type", v.consentType],
+  ["Consent date", longDate(v.consentDate)],
+  ["Consenting person(s)", v.consentNames],
+  ["Permissions", v.permissionType.join(", ")],
+  ["Duration", v.consentDuration],
+  ["Digital signature", v.digitalSignature],
+  ["Access tier", v.accessTier],
+  ["Content warnings", v.contentWarnings.join(", ")],
+  ["Other warning", v.warningOtherText],
+  ["Background information", v.backgroundInfo],
+];
+
+const FILE_FIELDS = [
+  ["contentFile", "content", "Content file"],
+  ["consentFile", "consent", "Consent document"],
+  ["translationFile", "translation", "Translation file"],
+  ["verificationDoc", "verification", "Verification document"],
+] as const;
+
+// Stray spaces at either end and Windows line endings are not edits; the server ignores them too.
+const tidy = (text: string) => text.replace(/\r\n?/g, "\n").trim();
+
+/** What an amendment would change: the form as loaded (`before`) against the form now. */
+export function formChanges(before: SubmissionFormValues, after: SubmissionFormValues, existing: ExistingFiles = {}): FormChange[] {
+  const now = readable(after);
+  const fields = readable(before)
+    .map(([label, value], i) => ({ label, before: value, after: now[i][1] }))
+    .filter((change) => tidy(change.before) !== tidy(change.after));
+  const files = FILE_FIELDS.filter(([key]) => after[key]).map(([key, stored, label]) => ({
+    label,
+    before: existing[stored] ? "Current file" : "",
+    after: `New file: ${after[key].name}`,
+  }));
+  return [...fields, ...files];
+}
+
 const choiceCard = (active: boolean) =>
   `flex items-center space-x-3 border-2 rounded-sm p-4 cursor-pointer transition-all ${
     active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"

@@ -140,14 +140,6 @@ const SubmissionDetail = () => {
     }
   };
 
-  const handleEditSuccess = () => {
-    fetchSubmissionDetail();
-    toast({
-      title: "Amendment Requested",
-      description: "Your changes have been submitted for admin review",
-    });
-  };
-
   const formatDate = (dateString?: string) => {
     if (!dateString) return "N/A";
     return new Date(dateString).toLocaleDateString("en-US", {
@@ -593,7 +585,7 @@ const SubmissionDetail = () => {
         open={editModalOpen}
         onOpenChange={setEditModalOpen}
         submission={submission}
-        onSuccess={handleEditSuccess}
+        onSuccess={fetchSubmissionDetail}
       />
     </div>
   );
