@@ -50,25 +50,19 @@ const SummaryQuote = ({ text }: { text: string }) => (
 const ChangeList = ({ changes }: { changes: FormChange[] }) => (
   <div>
     <p className="eyebrow mb-2">What you changed ({changes.length})</p>
-    {changes.length === 0 ? (
-      <p className="rounded-sm border border-dashed p-3 text-sm text-muted-foreground">
-        Nothing has been changed yet. Edit at least one field to submit.
-      </p>
-    ) : (
-      <ul className="max-h-[40vh] divide-y overflow-y-auto rounded-sm border">
-        {changes.map(({ label, before, after }) => (
-          <li key={label} className="space-y-1.5 p-3 text-sm">
-            <p className="font-semibold">{label}</p>
-            <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
-              <dt className="text-xs text-muted-foreground">Before</dt>
-              <dd className="whitespace-pre-wrap break-words rounded-sm bg-destructive/5 px-2 py-1 text-muted-foreground">{before || "—"}</dd>
-              <dt className="text-xs text-muted-foreground">After</dt>
-              <dd className="whitespace-pre-wrap break-words rounded-sm bg-tier-public/10 px-2 py-1 font-medium">{after || "—"}</dd>
-            </dl>
-          </li>
-        ))}
-      </ul>
-    )}
+    <ul className="max-h-[40vh] divide-y overflow-y-auto rounded-sm border">
+      {changes.map(({ label, before, after }) => (
+        <li key={label} className="space-y-1.5 p-3 text-sm">
+          <p className="font-semibold">{label}</p>
+          <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
+            <dt className="text-xs text-muted-foreground">Before</dt>
+            <dd className="whitespace-pre-wrap break-words rounded-sm bg-destructive/5 px-2 py-1 text-muted-foreground">{before || "—"}</dd>
+            <dt className="text-xs text-muted-foreground">After</dt>
+            <dd className="whitespace-pre-wrap break-words rounded-sm bg-tier-public/10 px-2 py-1 font-medium">{after || "—"}</dd>
+          </dl>
+        </li>
+      ))}
+    </ul>
   </div>
 );
 
@@ -202,6 +196,10 @@ export const EditSubmissionModal = ({ open, onOpenChange, submission, onSuccess 
             onChange={(patch) => setValues((prev) => ({ ...prev, ...patch }))}
             existing={existing}
           />
+        ) : changes.length === 0 ? (
+          <p role="status" className="rounded-sm border border-dashed p-6 text-center text-sm text-muted-foreground">
+            You haven't changed anything yet. Edit at least one field, then come back here to describe your change.
+          </p>
         ) : (
           <div className="space-y-4">
             <Alert>
@@ -279,7 +277,7 @@ export const EditSubmissionModal = ({ open, onOpenChange, submission, onSuccess 
                   <X className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
                   Cancel
                 </Button>
-                <Button onClick={requestSave} disabled={saving} className="flex-1 sm:flex-none text-sm" size="sm">
+                <Button onClick={requestSave} disabled={saving || changes.length === 0} className="flex-1 sm:flex-none text-sm" size="sm">
                   <Save className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
                   Save
                 </Button>
@@ -307,7 +305,7 @@ export const EditSubmissionModal = ({ open, onOpenChange, submission, onSuccess 
             )}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={saving}>Keep editing</AlertDialogCancel>
-              <Button variant="success" onClick={submit} disabled={saving || changes.length === 0}>
+              <Button variant="success" onClick={submit} disabled={saving}>
                 {saving ? <Loader2 className="animate-spin" /> : <Send />}
                 {saving ? "Submitting..." : "Yes, submit"}
               </Button>
