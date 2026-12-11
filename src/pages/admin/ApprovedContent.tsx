@@ -152,7 +152,7 @@ const Approved = () => {
         submission={selected}
         open={dialog === "view"}
         onOpenChange={(isOpen) => !isOpen && setDialog(null)}
-        title="Submission Details"
+        eyebrow="Published submission"
         badge={<Badge variant="success">Approved</Badge>}
         bottom={
           selected?.reviewedBy && (

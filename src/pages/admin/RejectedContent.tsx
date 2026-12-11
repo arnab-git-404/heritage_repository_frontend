@@ -93,7 +93,7 @@ const Rejected = () => {
                     </div>
                   ),
                 },
-                { head: "Date", cell: (s) => <div className="text-sm text-muted-foreground">{reviewedOn(s).toLocaleDateString()}</div> },
+                { head: "Date", cell: (s) => <span className="whitespace-nowrap text-sm text-muted-foreground">{shortDate(reviewedOn(s).toISOString())}</span> },
               ]}
             />
           )
@@ -104,7 +104,7 @@ const Rejected = () => {
         submission={selected}
         open={dialog === "view"}
         onOpenChange={(isOpen) => !isOpen && setDialog(null)}
-        title={<><XCircle className="h-5 w-5 text-destructive" />Rejected Submission Details</>}
+        eyebrow="Rejected submission"
         badge={<Badge variant="destructive">Rejected</Badge>}
         top={
           selected && (

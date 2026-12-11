@@ -19,10 +19,6 @@ const CHECKLIST = [
   { key: "culturalRespect", label: "Cultural Sensitivity Verified", detail: "Content respects cultural protocols and does not contain sensitive material" },
 ];
 
-const pendingBadge = (label: string) => (
-  <Badge variant="secondary" className="bg-tier-restricted/10 text-tier-restricted">{label}</Badge>
-);
-
 const Pending = () => {
   const list = useAdminSubmissions("pending");
   const [selected, setSelected] = useState<Submission | null>(null);
@@ -43,7 +39,7 @@ const Pending = () => {
   };
 
   const actions = (s: Submission): RowAction[] => [
-    { label: "Approve", icon: CheckCircle, onClick: () => open(s, "approve") },
+    { label: "Approve", icon: CheckCircle, variant: "success", onClick: () => open(s, "approve") },
     { label: "Reject", icon: XCircle, variant: "destructive", onClick: () => open(s, "reject") },
   ];
 
@@ -94,17 +90,17 @@ const Pending = () => {
               actions={actions}
               disabled={list.acting}
               columns={[
-                { head: "Domain", cell: (s) => <Badge variant="outline">{s.culturalDomain}</Badge> },
+                { head: "Domain", cell: (s) => <Badge variant="outline" className="whitespace-nowrap">{s.culturalDomain}</Badge> },
                 {
                   head: "Consent",
                   cell: (s) => (
-                    <Badge variant="outline" className="text-xs bg-muted text-foreground">
-                      <Shield className="h-3 w-3 mr-1" />
-                      {s.consent?.consentType}
-                    </Badge>
+                    <span className="flex items-center gap-2 whitespace-nowrap text-sm">
+                      <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      {s.consent?.consentType || "—"}
+                    </span>
                   ),
                 },
-                { head: "Submitted", cell: (s) => <div className="text-sm text-muted-foreground">{new Date(s.createdAt).toLocaleDateString()}</div> },
+                { head: "Submitted", cell: (s) => <span className="whitespace-nowrap text-sm text-muted-foreground">{shortDate(s.createdAt)}</span> },
               ]}
             />
           )
@@ -115,9 +111,8 @@ const Pending = () => {
         submission={selected}
         open={dialog === "view"}
         onOpenChange={(isOpen) => !isOpen && setDialog(null)}
-        title="Submission Review - Complete Details"
-        badge={pendingBadge("Pending Review")}
-        bottom={selected && <div className="text-sm text-muted-foreground">Submitted: {new Date(selected.createdAt).toLocaleString()}</div>}
+        eyebrow="Submission review"
+        badge={<Badge variant="warning">Pending review</Badge>}
         actions={selected ? actions(selected) : []}
       />
 
@@ -129,6 +124,7 @@ const Pending = () => {
         description="Please confirm you have reviewed all aspects of this submission before approving."
         confirmLabel="Confirm Approval"
         confirmIcon={CheckCircle}
+        variant="success"
         busyLabel="Approving..."
         busy={list.acting}
         disabled={!allChecked}

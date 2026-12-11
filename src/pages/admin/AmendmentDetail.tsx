@@ -351,6 +351,7 @@ const renderFieldValue = (value: any, type: string) => {
                   Reject Amendment
                 </Button>
                 <Button
+                  variant="success"
                   onClick={() => {
                     handleReview(true);
                   }}

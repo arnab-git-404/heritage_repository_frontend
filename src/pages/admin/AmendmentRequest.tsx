@@ -492,7 +492,7 @@ const renderFieldValue = (value: any, type: string) => {
                           {amendment.status === 'pending' && (
                             <>
                               <Button
-                                variant="default"
+                                variant="success"
                                 size="sm"
                                 onClick={() => {
                                   setSelectedAmendment(amendment);
@@ -717,6 +717,7 @@ const renderFieldValue = (value: any, type: string) => {
                   Reject Amendment
                 </Button>
                 <Button
+                  variant="success"
                   onClick={() => {
                     setSelectedAmendment(viewingAmendment);
                     setComparison(viewComparison);
@@ -859,7 +860,7 @@ const renderFieldValue = (value: any, type: string) => {
             <Button
               onClick={() => handleReview()}
               disabled={submitting || (reviewAction === 'reject' && !withReason(rejectReason, reviewNotes))}
-              variant={reviewAction === 'approve' ? 'default' : 'destructive'}
+              variant={reviewAction === 'approve' ? 'success' : 'destructive'}
             >
               {submitting ? (
                 <>

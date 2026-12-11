@@ -2,8 +2,8 @@ import { ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
-  Box, CheckCircle2, Eye, FileCheck, FileText, Filter, Globe, LayoutGrid, Loader2, MoreHorizontal, Music, Play,
-  Search, Shield, Table as TableIcon, UserCircle,
+  Box, CheckCircle2, Eye, FileText, Filter, Globe, Image as ImageIcon, LayoutGrid, Loader2, MoreHorizontal, Music, Play,
+  Search, Table as TableIcon, UserCircle,
 } from "lucide-react";
 import { adminFetch } from "@/lib/adminAuth";
 import { cn } from "@/lib/utils";
@@ -11,12 +11,10 @@ import { useToast } from "@/hooks/use-toast";
 import type { Submission } from "@/types/Submission";
 import { FilePreview } from "@/components/FilePreview";
 import { useMasterOptions } from "@/lib/masters";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,7 +31,7 @@ export interface RowAction {
   label: string;
   icon: LucideIcon;
   onClick: () => void;
-  variant?: "default" | "outline" | "destructive";
+  variant?: "default" | "outline" | "destructive" | "success";
 }
 
 /** Paged, filtered list of submissions in one status, plus a helper for actions that change it. */
@@ -113,13 +111,13 @@ export function useAdminSubmissions(status: Submission["status"], sortBy?: strin
 
 type SubmissionList = ReturnType<typeof useAdminSubmissions>;
 
-function SubmitterAvatar({ user, size }: { user?: Submission["userId"]; size: "sm" | "md" | "lg" }) {
-  const box = { sm: "h-5 w-5", md: "h-8 w-8", lg: "h-16 w-16" }[size];
-  if (user?.avatar) return <img src={user.avatar} alt={user.name} className={cn(box, "rounded-full object-cover")} />;
+function SubmitterAvatar({ user, size }: { user?: Submission["userId"]; size: "sm" | "md" }) {
+  const box = { sm: "h-5 w-5", md: "h-9 w-9" }[size];
+  if (user?.avatar) return <img src={user.avatar} alt={user.name} className={cn(box, "shrink-0 rounded-full object-cover")} />;
   if (size === "sm") return <UserCircle className={box} />;
   return (
-    <div className={cn(box, "rounded-full bg-primary/10 flex items-center justify-center")}>
-      <UserCircle className={cn(size === "lg" ? "h-10 w-10" : "h-5 w-5", "text-primary")} />
+    <div aria-hidden="true" className={cn(box, "grid shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary")}>
+      {user?.name?.trim().charAt(0) || "?"}
     </div>
   );
 }
@@ -140,6 +138,8 @@ export function TierBadge({ tier }: { tier?: string }) {
 
 const placeLine = (s: Submission) => [s.tribe, s.clan, s.village, s.stateRegion, s.country].filter(Boolean).join(" · ");
 
+const TYPE_ICON: Record<string, LucideIcon> = { image: ImageIcon, video: Play, audio: Music, "3d": Box };
+
 function MediaThumb({ url, type }: { url?: string; type: string }) {
   if (url && type === "image") {
     return <img src={url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />;
@@ -157,7 +157,7 @@ function MediaThumb({ url, type }: { url?: string; type: string }) {
       </>
     );
   }
-  const Icon = { audio: Music, "3d": Box }[type] ?? FileText;
+  const Icon = TYPE_ICON[type] ?? FileText;
   return (
     <span className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
       <Icon className="h-8 w-8" aria-hidden="true" />
@@ -172,9 +172,9 @@ export function ActionButtons({ actions, disabled, iconOnly }: { actions: RowAct
       {actions.map(({ label, icon: Icon, onClick, variant = "default" }) => (
         <Button
           key={label}
-          variant={variant}
-          size={iconOnly ? "sm" : "default"}
-          className={iconOnly ? undefined : "flex-1"}
+          variant={iconOnly ? "ghost" : variant}
+          size={iconOnly ? "icon" : "default"}
+          className={iconOnly ? cn("h-9 w-9", variant === "destructive" && "text-destructive hover:bg-destructive/10", variant === "success" && "text-tier-public hover:bg-tier-public/10") : "flex-1"}
           onClick={onClick}
           disabled={disabled}
           aria-label={iconOnly ? label : undefined}
@@ -280,10 +280,10 @@ export function SubmissionTable({ submissions, columns, onView, actions, disable
   rowClassName?: string;
 }) {
   return (
-    <div className="border rounded-sm overflow-hidden">
+    <div className="overflow-hidden rounded-md border bg-card">
       <Table>
         <TableHeader>
-          <TableRow>
+          <TableRow className="bg-muted/60 hover:bg-muted/60">
             <TableHead>Title</TableHead>
             <TableHead>Submitter</TableHead>
             <TableHead>Location</TableHead>
@@ -292,38 +292,51 @@ export function SubmissionTable({ submissions, columns, onView, actions, disable
           </TableRow>
         </TableHeader>
         <TableBody>
-          {submissions.map((s) => (
-            <TableRow key={s._id} className={rowClassName}>
-              <TableCell>
-                <div className="max-w-[200px]">
-                  <p className="font-medium truncate">{s.title}</p>
-                  <p className="text-xs text-muted-foreground truncate">{s.description}</p>
-                </div>
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <SubmitterAvatar user={s.userId} size="md" />
-                  <div>
-                    <p className="text-sm font-medium">{s.userId?.name || "Unknown"}</p>
-                    <p className="text-xs text-muted-foreground">{s.userId?.email}</p>
+          {submissions.map((s) => {
+            const Icon = TYPE_ICON[s.contentFileType] ?? FileText;
+            return (
+              <TableRow key={s._id} className={rowClassName}>
+                <TableCell>
+                  <div className="flex min-w-[13rem] max-w-[20rem] items-center gap-3">
+                    <span title={s.contentFileType} className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-sm border bg-muted text-muted-foreground">
+                      {s.contentFileType === "image" && s.contentUrl
+                        ? <img src={s.contentUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        : <Icon className="h-5 w-5" aria-hidden="true" />}
+                    </span>
+                    <div className="min-w-0">
+                      <button type="button" onClick={() => onView(s)} className="block max-w-full truncate text-left font-semibold hover:text-primary">
+                        {s.title}
+                      </button>
+                      <p className="truncate text-xs text-muted-foreground">{s.description}</p>
+                    </div>
                   </div>
-                </div>
-              </TableCell>
-              <TableCell>
-                <div className="text-sm">
-                  <p>{s.tribe}</p>
-                  <p className="text-xs text-muted-foreground">{s.country}</p>
-                </div>
-              </TableCell>
-              {columns.map(({ head, cell }) => <TableCell key={head}>{cell(s)}</TableCell>)}
-              <TableCell className="text-right">
-                <div className="flex justify-end gap-2">
-                  <ActionButtons iconOnly actions={[{ label: "View details", icon: Eye, onClick: () => onView(s), variant: "outline" }]} />
-                  <ActionButtons iconOnly actions={actions(s)} disabled={disabled} />
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <SubmitterAvatar user={s.userId} size="md" />
+                    <div>
+                      <p className="text-sm font-medium">{s.userId?.name || "Unknown"}</p>
+                      <p className="text-xs text-muted-foreground">{s.userId?.email}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <p className="text-sm">{s.tribe}</p>
+                  <p className="text-xs text-muted-foreground">{[s.stateRegion, s.country].filter(Boolean).join(", ")}</p>
+                </TableCell>
+                {columns.map(({ head, cell }) => <TableCell key={head}>{cell(s)}</TableCell>)}
+                <TableCell>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button variant="outline" size="sm" className="mr-1" onClick={() => onView(s)} aria-label={`View details of ${s.title}`}>
+                      <Eye />
+                      View
+                    </Button>
+                    <ActionButtons iconOnly actions={actions(s)} disabled={disabled} />
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </div>
@@ -373,6 +386,8 @@ function ListPagination({ list }: { list: SubmissionList }) {
   );
 }
 
+const FILTER_TRIGGER = "w-full justify-start gap-2 sm:w-48 [&>svg:last-child]:ml-auto";
+
 /** Page header, filters, loading/empty states and pagination around a submission list. */
 export function SubmissionListPage({ list, eyebrow, title, summary, stats, extraFilters, pageSizes = [12, 24, 48], viewToggle, defaultView = "table", emptyIcon: EmptyIcon, emptyText, children }: {
   list: SubmissionList;
@@ -405,8 +420,8 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
 
       {stats}
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 rounded-md border bg-card p-3 sm:flex-row sm:flex-wrap">
+        <div className="relative flex-1 sm:min-w-[16rem]">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by title, description, or tribe..."
@@ -416,8 +431,8 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
           />
         </div>
         <Select value={filters.culturalDomain} onValueChange={(culturalDomain) => setFilter({ culturalDomain })}>
-          <SelectTrigger className="w-full sm:w-48">
-            <Filter className="h-4 w-4 mr-2" />
+          <SelectTrigger className={FILTER_TRIGGER} aria-label="Cultural domain">
+            <Filter className="h-4 w-4 shrink-0 text-muted-foreground" />
             <SelectValue placeholder="Cultural Domain" />
           </SelectTrigger>
           <SelectContent>
@@ -426,8 +441,8 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
           </SelectContent>
         </Select>
         <Select value={filters.country} onValueChange={(country) => setFilter({ country })}>
-          <SelectTrigger className="w-full sm:w-48">
-            <Globe className="h-4 w-4 mr-2" />
+          <SelectTrigger className={FILTER_TRIGGER} aria-label="Country">
+            <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
             <SelectValue placeholder="Country" />
           </SelectTrigger>
           <SelectContent>
@@ -445,13 +460,21 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
           </SelectContent>
         </Select>
         {viewToggle && (
-          <div className="flex gap-2">
-            <Button variant={view === "table" ? "default" : "outline"} size="icon" onClick={() => setView("table")} aria-label="Table view">
-              <TableIcon className="h-4 w-4" />
-            </Button>
-            <Button variant={view === "grid" ? "default" : "outline"} size="icon" onClick={() => setView("grid")} aria-label="Grid view">
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
+          <div role="group" aria-label="Layout" className="flex h-10 shrink-0 self-start rounded-sm border p-0.5">
+            {([["table", TableIcon, "Table view"], ["grid", LayoutGrid, "Grid view"]] as const).map(([value, Icon, label]) => (
+              <Button
+                key={value}
+                variant={view === value ? "default" : "ghost"}
+                size="icon"
+                className="h-full w-9"
+                onClick={() => setView(value)}
+                aria-pressed={view === value}
+                aria-label={label}
+                title={label}
+              >
+                <Icon className="h-4 w-4" />
+              </Button>
+            ))}
           </div>
         )}
       </div>
@@ -461,7 +484,7 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
       ) : list.submissions.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
+        <div className="rounded-md border border-dashed py-16 text-center text-muted-foreground">
           <EmptyIcon className="h-12 w-12 mx-auto mb-4 opacity-20" />
           <p>{emptyText}</p>
         </div>
@@ -475,167 +498,149 @@ export function SubmissionListPage({ list, eyebrow, title, summary, stats, extra
   );
 }
 
-function ConsentDetails({ consent }: { consent: Submission["consent"] }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card className="border-2 border-foreground/20 bg-muted">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Shield className="h-5 w-5 text-primary" />
-          Consent Document
-        </CardTitle>
-        <CardDescription>Review consent form and permissions</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <span className="font-semibold">Consent Type:</span>
-            <p className="text-muted-foreground">{consent.consentType}</p>
-          </div>
-          <div>
-            <span className="font-semibold">Consent Date:</span>
-            <p className="text-muted-foreground">{new Date(consent.consentDate).toLocaleDateString()}</p>
-          </div>
-          <div>
-            <span className="font-semibold">Consent Provider:</span>
-            <p className="text-muted-foreground">{consent.consentNames}</p>
-          </div>
-          <div>
-            <span className="font-semibold">Duration:</span>
-            <p className="text-muted-foreground">{consent.duration}</p>
-          </div>
+    <section className="space-y-3">
+      <h3 className="eyebrow border-b pb-2">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Label and value pairs. A missing value shows as a dash so the reviewer notices it. */
+function Facts({ items, className }: { items: [string, ReactNode][]; className?: string }) {
+  return (
+    <dl className={cn("grid gap-x-6 gap-y-3 text-sm", className)}>
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="mt-0.5 font-medium">{value || "—"}</dd>
         </div>
+      ))}
+    </dl>
+  );
+}
 
-        {consent.permissionType?.length > 0 && (
-          <div>
-            <span className="font-semibold text-sm">Permissions Granted:</span>
-            <div className="flex flex-wrap gap-2 mt-2">
-              {consent.permissionType.map((permission) => (
-                <Badge key={permission} variant="outline" className="bg-tier-public/5 text-tier-public">
-                  <CheckCircle2 className="h-3 w-3 mr-1" />
-                  {permission}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {consent.digitalSignature && (
-          <div>
-            <span className="font-semibold text-sm">Digital Signature:</span>
-            <p className="text-xs text-muted-foreground mt-1 font-mono bg-muted p-2 rounded">{consent.digitalSignature}</p>
-          </div>
-        )}
-
-        <Separator />
-
-        <div>
-          <span className="font-semibold text-sm flex items-center gap-2 mb-3">
-            <FileCheck className="h-4 w-4" />
-            Consent Document ({consent.fileType})
-          </span>
-          <FilePreview url={consent.fileUrl} title="Consent Document" />
-        </div>
-      </CardContent>
-    </Card>
+function FileRow({ label, url }: { label: string; url?: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-card px-4 py-3">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <FileText className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        {label}
+      </p>
+      <FilePreview url={url} title={label} />
+    </div>
   );
 }
 
 function SubmissionDetails({ submission: s }: { submission: Submission }) {
+  const consent: Partial<Submission["consent"]> = s.consent ?? {};
   return (
-    <Accordion type="single" collapsible defaultValue="content" className="w-full">
-      <AccordionItem value="content">
-        <AccordionTrigger className="text-lg font-semibold">Content Details</AccordionTrigger>
-        <AccordionContent className="space-y-4 pt-4">
-          <div>
-            <h4 className="text-sm font-semibold mb-2">Title</h4>
-            <p className="text-sm">{s.title}</p>
-          </div>
-          <div>
-            <h4 className="text-sm font-semibold mb-2">Description</h4>
-            <p className="text-sm text-muted-foreground">{s.description}</p>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <h4 className="text-sm font-semibold mb-2">Location</h4>
-              <div className="space-y-1 text-sm">
-                <p>Country: {s.country}</p>
-                <p>State/Region: {s.stateRegion}</p>
-                <p>Tribe: {s.tribe}</p>
-                {s.clan && <p>Clan / sub-group: {s.clan}</p>}
-                {s.village && <p>Village: {s.village}</p>}
-              </div>
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold mb-2">Details</h4>
-              <div className="space-y-1 text-sm">
-                <p>Domain: {s.culturalDomain}</p>
-                <p>Language: {s.language}</p>
-                <p>Access: {s.accessTier}</p>
-              </div>
-            </div>
-          </div>
-          {s.keywords?.length > 0 && (
-            <div>
-              <h4 className="text-sm font-semibold mb-2">Keywords</h4>
-              <div className="flex flex-wrap gap-2">
-                {s.keywords.map((keyword) => <Badge key={keyword} variant="secondary">{keyword}</Badge>)}
-              </div>
-            </div>
-          )}
-          <div>
-            <h4 className="text-sm font-semibold mb-2">Main Content</h4>
-            <FilePreview url={s.contentUrl} title="Main Content" />
-          </div>
-          {s.culturalSignificance && (
-            <div>
-              <h4 className="text-sm font-semibold mb-2">Cultural Significance</h4>
-              <p className="text-sm text-muted-foreground">{s.culturalSignificance}</p>
-            </div>
-          )}
-        </AccordionContent>
-      </AccordionItem>
+    <>
+      <Section title="Description">
+        <p className="whitespace-pre-line text-sm">{s.description}</p>
+      </Section>
 
-      <AccordionItem value="consent">
-        <AccordionTrigger className="text-lg font-semibold">
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
-            Consent Documentation
-          </div>
-        </AccordionTrigger>
-        <AccordionContent className="pt-4">
-          <ConsentDetails consent={s.consent} />
-        </AccordionContent>
-      </AccordionItem>
-
-      {(s.translationFileUrl || s.verificationDocUrl) && (
-        <AccordionItem value="additional">
-          <AccordionTrigger className="text-lg font-semibold">Additional Documents</AccordionTrigger>
-          <AccordionContent className="space-y-4 pt-4">
-            {s.translationFileUrl && (
-              <div>
-                <h4 className="text-sm font-semibold mb-2">Translation</h4>
-                <FilePreview url={s.translationFileUrl} title="Translation" />
-              </div>
-            )}
-            {s.verificationDocUrl && (
-              <div>
-                <h4 className="text-sm font-semibold mb-2">Verification Document</h4>
-                <FilePreview url={s.verificationDocUrl} title="Verification" />
-              </div>
-            )}
-          </AccordionContent>
-        </AccordionItem>
+      {s.culturalSignificance && (
+        <Section title="Cultural significance">
+          <p className="whitespace-pre-line text-sm">{s.culturalSignificance}</p>
+        </Section>
       )}
-    </Accordion>
+
+      <Section title="Content files">
+        <FileRow label="Main Content" url={s.contentUrl} />
+        {s.translationFileUrl && <FileRow label="Translation" url={s.translationFileUrl} />}
+        {s.verificationDocUrl && <FileRow label="Verification Document" url={s.verificationDocUrl} />}
+      </Section>
+
+      <Section title="Consent">
+        <Facts
+          className="sm:grid-cols-2"
+          items={[
+            ["Consent type", consent.consentType],
+            ["Consent date", consent.consentDate && shortDate(consent.consentDate)],
+            ["Consent provider", consent.consentNames],
+            ["Duration", consent.duration],
+          ]}
+        />
+        {consent.permissionType?.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {consent.permissionType.map((permission) => (
+              <Badge key={permission} variant="success">
+                <CheckCircle2 className="h-3 w-3" />
+                {permission}
+              </Badge>
+            ))}
+          </div>
+        )}
+        {consent.digitalSignature && (
+          <div>
+            <p className="text-xs text-muted-foreground">Digital signature</p>
+            <p className="mt-1 break-all rounded-sm bg-muted p-2 font-mono text-xs">{consent.digitalSignature}</p>
+          </div>
+        )}
+        <FileRow label="Consent Document" url={consent.fileUrl} />
+      </Section>
+
+      {s.keywords?.length > 0 && (
+        <Section title="Keywords">
+          <div className="flex flex-wrap gap-2">
+            {s.keywords.map((keyword) => <Badge key={keyword} variant="secondary">{keyword}</Badge>)}
+          </div>
+        </Section>
+      )}
+    </>
+  );
+}
+
+/** Sidebar of the review dialog: who sent it and how it is classified. */
+function SubmissionFacts({ submission: s }: { submission: Submission }) {
+  return (
+    <aside className="space-y-6 border-t bg-muted/40 p-6 lg:border-l lg:border-t-0">
+      <Section title="Submitter">
+        <div className="flex items-center gap-3">
+          <SubmitterAvatar user={s.userId} size="md" />
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold">{s.userId?.name || "Unknown user"}</p>
+            <p className="break-all text-muted-foreground">{s.userId?.email}</p>
+          </div>
+        </div>
+        {s.userId?.role && <Badge variant="outline">{s.userId.role}</Badge>}
+      </Section>
+
+      <Section title="Classification">
+        <Facts
+          className="grid-cols-2"
+          items={[
+            ["Cultural domain", s.culturalDomain],
+            ["Language", s.language],
+            ["Access", s.accessTier && <TierBadge tier={s.accessTier} />],
+          ]}
+        />
+      </Section>
+
+      <Section title="Location">
+        <Facts
+          className="grid-cols-2"
+          items={[
+            ["Country", s.country],
+            ["State / Region", s.stateRegion],
+            ["Tribe", s.tribe],
+            ["Clan / sub-group", s.clan],
+            ["Village", s.village],
+          ]}
+        />
+      </Section>
+    </aside>
   );
 }
 
 /** Full submission review. Each action closes this dialog before running. */
-export function SubmissionViewDialog({ submission: s, open, onOpenChange, title, badge, top, bottom, actions }: {
+export function SubmissionViewDialog({ submission: s, open, onOpenChange, eyebrow, badge, top, bottom, actions }: {
   submission: Submission | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: ReactNode;
+  eyebrow: string;
   badge: ReactNode;
   top?: ReactNode;
   bottom?: ReactNode;
@@ -643,40 +648,44 @@ export function SubmissionViewDialog({ submission: s, open, onOpenChange, title,
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">{title}</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="flex max-h-[90vh] max-w-5xl flex-col gap-0 overflow-hidden p-0">
         {s && (
-          <div className="space-y-6">
-            <div className="flex items-center gap-4">
-              <SubmitterAvatar user={s.userId} size="lg" />
-              <div className="flex-1">
-                <h3 className="text-lg font-semibold">{s.userId?.name}</h3>
-                <p className="text-sm text-muted-foreground">{s.userId?.email}</p>
-                {s.userId?.role && <Badge className="mt-1">{s.userId.role}</Badge>}
+          <>
+            <DialogHeader className="border-b px-6 py-5 pr-14">
+              <p className="eyebrow">{eyebrow}</p>
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                <DialogTitle>{s.title}</DialogTitle>
+                {badge}
               </div>
-              {badge}
+              <DialogDescription>
+                Submitted by {s.userId?.name || "Unknown user"} on{" "}
+                {new Date(s.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
+              <div className="space-y-7 p-6">
+                {top}
+                <SubmissionDetails submission={s} />
+                {bottom}
+              </div>
+              <SubmissionFacts submission={s} />
             </div>
-            {top}
-            <SubmissionDetails submission={s} />
-            {bottom}
-          </div>
+
+            <DialogFooter className="gap-2 border-t bg-card px-6 py-4 sm:space-x-0 [&>button]:flex-none">
+              <Button variant="ghost" className="sm:mr-auto" onClick={() => onOpenChange(false)}>Close</Button>
+              <ActionButtons
+                actions={actions.map((action) => ({
+                  ...action,
+                  onClick: () => {
+                    onOpenChange(false);
+                    action.onClick();
+                  },
+                }))}
+              />
+            </DialogFooter>
+          </>
         )}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-          {s && (
-            <ActionButtons
-              actions={actions.map((action) => ({
-                ...action,
-                onClick: () => {
-                  onOpenChange(false);
-                  action.onClick();
-                },
-              }))}
-            />
-          )}
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

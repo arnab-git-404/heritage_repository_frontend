@@ -50,6 +50,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 24 14% 7%;
     --foreground: 38 25% 90%;
 
