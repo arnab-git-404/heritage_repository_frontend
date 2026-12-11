@@ -26,7 +26,9 @@ import {
 
 interface VersionEntry {
   version: number;
-  status: "approved" | "pending" | "rejected";
+  status: "approved" | "pending" | "rejected" | "cancelled" | "archived";
+  legacy?: boolean;
+  sourceType?: "Submission" | "ApprovedContent" | "AmendmentRequest";
   changesSummary?: string;
   updatedAt: string;
   updatedBy?: {
@@ -175,12 +177,13 @@ const VersionHistory = () => {
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
                               <CardTitle className="text-lg">
-                                {version.isOriginal ? "Original Submission" : `Amendment Request`}
+                                {version.isOriginal ? "Original Submission" : version.sourceType === "AmendmentRequest" ? "Amendment Request" : "Submission Revision"}
                               </CardTitle>
                               <Badge variant="outline" className="font-mono text-xs">
                                 v{version.version}
                               </Badge>
                               {getStatusBadge(version.status)}
+                              {version.legacy && <Badge variant="outline">Recovered history</Badge>}
                             </div>
                             {version.changesSummary && (
                               <CardDescription>{version.changesSummary}</CardDescription>

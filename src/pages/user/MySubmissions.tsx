@@ -504,13 +504,6 @@ const MySubmissions = () => {
     }
   }, [isAuthenticated, currentPage, statusFilter, searchQuery, sortBy, sortOrder]);
 
-  // Cleanup search timeout
-  useEffect(() => {
-    return () => {
-      // Cleanup will happen automatically with callback
-    };
-  }, []);
-
   // ============================================
   // RENDER GUARDS
   // ============================================
@@ -742,7 +735,7 @@ const MySubmissions = () => {
                           <TableCell>
                             <div
                               className="space-y-1"
-                              onClick={() => navigate(`/submissions/${submission._id}`)}
+                              onClick={() => navigate(`/user/dashboard/profile/submissions/${submission._id}`)}
                             >
                               <p className="font-medium line-clamp-1">{submission.title}</p>
                               <p className="text-xs text-muted-foreground line-clamp-1">
@@ -808,7 +801,7 @@ const MySubmissions = () => {
                                     <Button
                                       variant="ghost"
                                       size="sm"
-                                      onClick={() => navigate(`/submissions/${submission._id}`)}
+                                      onClick={() => navigate(`/user/dashboard/profile/submissions/${submission._id}`)}
                                     >
                                       <Eye className="h-4 w-4" />
                                     </Button>
@@ -849,7 +842,7 @@ const MySubmissions = () => {
                                         variant="ghost"
                                         size="sm"
                                         onClick={() =>
-                                          navigate(`/submissions/${submission._id}/history`)
+                                          navigate(`/user/dashboard/profile/submissions/${submission._id}/history`)
                                         }
                                       >
                                         <History className="h-4 w-4" />
